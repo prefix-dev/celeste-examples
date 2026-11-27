@@ -1,0 +1,19 @@
+[workspace]
+name = "python-colors"
+channels = ["conda-forge"]
+platforms = ["linux-64", "linux-aarch64", "linux-riscv64", "osx-arm64", "win-64"]
+
+[dependencies]
+python = "3.14.*"
+rich = ">=14"
+
+[tasks]
+# Prints the report for this computer, to try it without a device.
+start = "python colors.py"
+
+[tool.prefix-os]
+environment = "default"
+entrypoint = ["python", "colors.py"]
+
+[tool.prefix-os.files]
+include = ["colors.py"]

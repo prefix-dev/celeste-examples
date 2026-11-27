@@ -1,0 +1,25 @@
+[workspace]
+name = "port-forward"
+channels = ["conda-forge"]
+platforms = ["linux-64", "linux-aarch64", "osx-arm64", "win-64"]
+
+[dependencies]
+python = "3.12.*"
+fastapi = "*"
+uvicorn = "*"
+websockets = "*"
+
+[tasks]
+# Runs the server on this computer, to try it without a device.
+start = "python app.py"
+
+[tool.prefix-os]
+environment = "default"
+entrypoint = ["python", "-u", "app.py"]
+stop-timeout-seconds = 5
+
+[tool.prefix-os.files]
+include = ["app.py"]
+
+[tool.prefix-os.ports]
+dashboard = { port = 8080, protocol = "http" }

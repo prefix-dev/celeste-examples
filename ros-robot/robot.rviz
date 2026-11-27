@@ -1,0 +1,93 @@
+Panels:
+  - Class: rviz_common/Displays
+    Name: Displays
+  - Class: rviz_common/Views
+    Name: Views
+Visualization Manager:
+  Class: ""
+  Displays:
+    - Class: rviz_default_plugins/Grid
+      Name: Grid
+      Enabled: true
+      Cell Size: 0.5
+      Plane Cell Count: 10
+      Reference Frame: map
+    - Class: rviz_default_plugins/Map
+      Name: Map
+      Enabled: true
+      Alpha: 0.6
+      Color Scheme: map
+      Topic:
+        Value: /map
+        Durability Policy: Transient Local
+        Reliability Policy: Reliable
+        Depth: 1
+    - Class: rviz_default_plugins/RobotModel
+      Name: RobotModel
+      Enabled: true
+      Description Source: Topic
+      Description Topic:
+        Value: /robot_description
+        Durability Policy: Transient Local
+        Reliability Policy: Reliable
+        Depth: 1
+    - Class: rviz_default_plugins/TF
+      Name: TF
+      Enabled: true
+      Show Names: false
+      Marker Scale: 0.3
+    - Class: rviz_default_plugins/LaserScan
+      Name: LaserScan
+      Enabled: true
+      Size (m): 0.04
+      Style: Spheres
+      Color Transformer: FlatColor
+      Color: 255; 60; 60
+      Topic:
+        Value: /scan
+        Reliability Policy: Best Effort
+        Depth: 5
+    - Class: rviz_default_plugins/Odometry
+      Name: Odometry
+      Enabled: true
+      Keep: 60
+      Shape:
+        Value: Arrow
+        Color: 255; 170; 0
+        Shaft Length: 0.12
+        Shaft Radius: 0.01
+        Head Length: 0.04
+        Head Radius: 0.025
+      Covariance:
+        Value: false
+      Topic:
+        Value: /odom
+        Reliability Policy: Reliable
+        Depth: 10
+  Enabled: true
+  Global Options:
+    Background Color: 30; 32; 38
+    Fixed Frame: map
+    Frame Rate: 30
+  Name: root
+  Tools:
+    - Class: rviz_default_plugins/MoveCamera
+    - Class: rviz_default_plugins/Select
+  Value: true
+  Views:
+    Current:
+      Class: rviz_default_plugins/Orbit
+      Name: Current View
+      Distance: 8.5
+      Focal Point:
+        X: 0
+        Y: 0
+        Z: 0
+      Pitch: 1.15
+      Yaw: 0.6
+      Target Frame: map
+Window Geometry:
+  Width: 1280
+  Height: 800
+  X: 80
+  Y: 60

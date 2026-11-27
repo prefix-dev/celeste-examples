@@ -1,0 +1,38 @@
+[workspace]
+name = "rerun"
+channels = ["conda-forge"]
+platforms = ["linux-64", "linux-aarch64", "osx-arm64", "win-64"]
+
+# The rover, which runs on the device.
+[dependencies]
+python = "3.12.*"
+rerun-sdk = "0.42.*"
+numpy = "*"
+
+[tasks]
+# Runs the rover on this computer, to try it without a device.
+start = "python robot.py"
+
+# Rerun's viewer, which runs on this computer. Its version has to match the
+# SDK the rover logs with.
+[feature.viewer.dependencies]
+rerun-sdk = "0.42.*"
+
+[feature.viewer.tasks]
+viewer = "rerun --connect rerun+http://127.0.0.1:9876/proxy"
+
+[environments]
+viewer = { features = ["viewer"], no-default-feature = true }
+
+[tool.prefix-os]
+environment = "default"
+entrypoint = ["python", "-u", "robot.py"]
+stop-timeout-seconds = 5
+
+[tool.prefix-os.files]
+include = ["robot.py"]
+
+# Rerun's gRPC stream, which the viewer reads the recording from. It is HTTP
+# (HTTP/2), so `prefix-os run` forwards it.
+[tool.prefix-os.ports]
+stream = { port = 9876, protocol = "http" }

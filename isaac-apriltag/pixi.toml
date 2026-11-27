@@ -1,0 +1,59 @@
+[workspace]
+name = "isaac-apriltag"
+# prefix-dev/nvidia is private: it carries the Jetson BSP libraries (jetson-l4t-vpi-support).
+channels = [
+    "https://prefix.dev/isaac-forge/lyrical", "robostack-lyrical", "conda-forge",
+    "https://prefix.dev/prefix-dev/nvidia",
+]
+# Isaac ROS from isaac-forge is built for Jetson Thor only: sbsa, CUDA 13, glibc 2.39.
+# The other platforms lock the viewer alone.
+platforms = [
+    { platform = "linux-aarch64", glibc = "2.39", cuda = { driver = "13.0", arch = "11.0" } },
+    "osx-arm64", "linux-64", "win-64",
+]
+
+[dependencies]
+python = "3.14.*"
+
+# The device side: the synthetic camera, Isaac ROS AprilTag and the localizer.
+[target.linux-aarch64.dependencies]
+ros-lyrical-isaac-ros-apriltag = "*"
+ros-lyrical-rmw-zenoh-cpp = "*"
+ros-lyrical-ros2launch = "*"
+ros-lyrical-rclpy = "*"
+ros-lyrical-rclcpp-components = "*"
+py-opencv = "*"
+numpy = "*"
+rerun-sdk = "0.42.*"
+# The BSP libraries isaac-forge's VPI links that a minimal L4T image lacks (libnvmedia,
+# libEGL_nvidia, libnvidia-opticalflow, and libnvbufsurface via jetson-l4t-multimedia).
+# Pin to the device's /etc/nv_tegra_release: the Thor runs R38.4.0.
+jetson-l4t-vpi-support = { version = "==38.4.0", build = "jetson_experimental_2" }
+
+[target.linux-aarch64.tasks]
+# Runs the demo on this computer, without a device, when it meets the README's requirements.
+start = "python -u app.py"
+
+# Rerun's viewer, which runs on this computer. Its version has to match the
+# SDK the device logs with.
+[feature.viewer.dependencies]
+rerun-sdk = "0.42.*"
+
+[feature.viewer.tasks]
+viewer = "rerun --connect rerun+http://127.0.0.1:9876/proxy"
+
+[environments]
+viewer = { features = ["viewer"], no-default-feature = true }
+
+[tool.prefix-os]
+environment = "default"
+entrypoint = ["python", "-u", "app.py"]
+stop-timeout-seconds = 10
+
+[tool.prefix-os.files]
+include = ["app.py", "scene.py", "localize.py", "detector.launch.py"]
+
+# Rerun's gRPC stream. It is HTTP (HTTP/2), so `prefix-os run` forwards it.
+# The Zenoh router the ROS nodes share listens on the run's loopback only.
+[tool.prefix-os.ports]
+stream = { port = 9876, protocol = "http" }

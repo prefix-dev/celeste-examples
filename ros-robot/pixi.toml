@@ -1,0 +1,60 @@
+[workspace]
+name = "ros-robot"
+channels = ["robostack-jazzy", "conda-forge"]
+platforms = ["linux-64", "linux-aarch64", "osx-arm64", "win-64"]
+
+# The simulated robot, which runs on the device.
+[dependencies]
+python = "3.12.*"
+numpy = "*"
+ros-jazzy-rclpy = "*"
+ros-jazzy-ros2launch = "*"
+ros-jazzy-rmw-zenoh-cpp = "*"
+ros-jazzy-robot-state-publisher = "*"
+ros-jazzy-turtlebot3-description = "*"
+ros-jazzy-tf2-ros-py = "*"
+ros-jazzy-geometry-msgs = "*"
+ros-jazzy-nav-msgs = "*"
+ros-jazzy-sensor-msgs = "*"
+
+[tasks]
+# Runs the robot on this computer, to try it without a device.
+start = "python -u main.py"
+
+# RViz2 and keyboard teleop, which run on this computer and reach the robot
+# through the forwarded Zenoh router.
+[feature.viz.dependencies]
+ros-jazzy-rviz2 = "*"
+ros-jazzy-rmw-zenoh-cpp = "*"
+ros-jazzy-turtlebot3-description = "*"
+ros-jazzy-teleop-twist-keyboard = "*"
+ros-jazzy-ros2cli = "*"
+ros-jazzy-ros2topic = "*"
+ros-jazzy-ros2run = "*"
+
+[feature.viz.activation.env]
+RMW_IMPLEMENTATION = "rmw_zenoh_cpp"
+# A client of the router the forward reaches, never a peer of the robot's
+# nodes, whose own addresses are inside the device.
+ZENOH_CONFIG_OVERRIDE = 'mode="client";connect/endpoints=["tcp/127.0.0.1:7447"]'
+
+[feature.viz.tasks]
+rviz = "rviz2 -d robot.rviz"
+teleop = "ros2 run teleop_twist_keyboard teleop_twist_keyboard"
+topics = "ros2 topic list"
+
+[environments]
+viz = { features = ["viz"], no-default-feature = true }
+
+[tool.prefix-os]
+environment = "default"
+entrypoint = ["python", "-u", "main.py"]
+stop-timeout-seconds = 10
+
+[tool.prefix-os.files]
+include = ["main.py", "robot.launch.py", "sim.py"]
+
+# The Zenoh router every ROS node reaches the others through. Plain TCP, so
+# forward it with `prefix-os apps port-forward`.
+[tool.prefix-os.ports]
+zenoh = { port = 7447, protocol = "tcp" }
