@@ -16,7 +16,7 @@ needs a CUDA GPU and says so without one.
 From this directory:
 
 ```sh
-prefix-os run --node <device>
+celeste run --node <device>
 ```
 
 On a Windows device, add `--isolation best-effort`. The first run sends the device PyTorch and its
@@ -29,7 +29,7 @@ columns wide. Ctrl-C ends the race early and prints the summary of the frames re
   image, no container, no CUDA installed on the device by hand, only the GPU driver.
 - On Linux the application runs with strict isolation and still reaches the GPU, through the host
   groups the device gives every application.
-- `prefix-os apps --node <device> sbom --app pytorch-cuda` lists the exact packages the run's
+- `celeste apps --node <device> sbom --app pytorch-cuda` lists the exact packages the run's
   environment holds, PyTorch and the CUDA libraries included.
 
 `pixi run start` runs the race on this computer, without a device; it needs a CUDA GPU.

@@ -2,7 +2,7 @@
 that streams a live reading, all on 127.0.0.1:8080.
 
 It listens on loopback only. On a device, the only way to reach it is
-`prefix-os apps port-forward`, which carries connections to the port the
+`celeste apps port-forward`, which carries connections to the port the
 manifest declares as `dashboard`.
 """
 
@@ -17,14 +17,14 @@ import uvicorn
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.responses import HTMLResponse
 
-app = FastAPI(title="prefix-os port-forward demo")
+app = FastAPI(title="Celeste port-forward demo")
 STARTED = time.monotonic()
 
 PAGE = """<!doctype html>
 <html>
 <head>
   <meta charset="utf-8">
-  <title>prefix-os demo dashboard</title>
+  <title>Celeste demo dashboard</title>
   <style>
     body { font-family: system-ui, sans-serif; margin: 3rem auto; max-width: 40rem; }
     .reading { font-size: 4rem; font-variant-numeric: tabular-nums; }

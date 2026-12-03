@@ -10,11 +10,11 @@ port 7447, so the robot needs no DDS multicast discovery inside the device, and 
 all of ROS to another computer. `pixi.toml` declares it:
 
 ```toml
-[tool.prefix-os.ports]
+[tool.celeste.ports]
 zenoh = { port = 7447, protocol = "tcp" }
 ```
 
-The project has two environments. `default` is the robot, which `prefix-os run` installs on the
+The project has two environments. `default` is the robot, which `celeste run` installs on the
 device. `viz` is RViz2, teleop and the `ros2` command, which run on this computer as Zenoh clients
 of `127.0.0.1:7447`.
 
@@ -23,7 +23,7 @@ of `127.0.0.1:7447`.
 In a first terminal, from this directory, start the robot on a device:
 
 ```sh
-prefix-os run --node <device>
+celeste run --node <device>
 ```
 
 On a macOS or Windows device, add `--isolation best-effort`.
@@ -31,7 +31,7 @@ On a macOS or Windows device, add `--isolation best-effort`.
 In a second terminal, forward the router's port to this computer:
 
 ```sh
-prefix-os apps --node <device> port-forward --app ros-robot zenoh
+celeste apps --node <device> port-forward --app ros-robot zenoh
 ```
 
 In a third terminal, open RViz2:

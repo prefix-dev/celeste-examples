@@ -11,9 +11,9 @@ rich = ">=14"
 # Prints the report for this computer, to try it without a device.
 start = "python colors.py"
 
-[tool.prefix-os]
+[tool.celeste]
 environment = "default"
 entrypoint = ["python", "colors.py"]
 
-[tool.prefix-os.files]
+[tool.celeste.files]
 include = ["colors.py"]

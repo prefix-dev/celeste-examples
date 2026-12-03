@@ -20,9 +20,9 @@ numba = ">=0.68.0,<0.69"
 # Runs the race on this computer, which needs a CUDA GPU.
 start = "python demo.py"
 
-[tool.prefix-os]
+[tool.celeste]
 environment = "default"
 entrypoint = ["python", "demo.py"]
 
-[tool.prefix-os.files]
+[tool.celeste.files]
 include = ["demo.py"]

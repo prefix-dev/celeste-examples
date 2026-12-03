@@ -1,7 +1,7 @@
 """A rover driving laps of a room, mapping it with a lidar, streamed to Rerun.
 
 The application serves the recording on Rerun's gRPC port 9876, inside the
-device only; `prefix-os run` forwards it to this computer, where Rerun's
+device only; `celeste run` forwards it to this computer, where Rerun's
 viewer reads it (`pixi run viewer`).
 """
 
@@ -121,7 +121,7 @@ def to_cell(points: np.ndarray) -> np.ndarray:
 
 
 def main() -> None:
-    rr.init("prefix_os_rover")
+    rr.init("celeste_rover")
     rr.serve_grpc(grpc_port=STREAM_PORT, server_memory_limit="256MiB", default_blueprint=blueprint())
     print(f"streaming on port {STREAM_PORT}; watch it with `pixi run viewer`", flush=True)
 

@@ -1,6 +1,6 @@
 # Celeste examples
 
-Pixi projects to run on a device with the `prefix-os` CLI. Each directory is one example with its own README.
+Pixi projects to run on a device with the `celeste` CLI. Each directory is one example with its own README.
 
 | Example | Shows | Runs on |
 | --- | --- | --- |
@@ -14,10 +14,19 @@ Pixi projects to run on a device with the `prefix-os` CLI. Each directory is one
 
 ## Run one
 
+Install the `celeste` CLI:
+
+```sh
+pixi auth login prefix.dev --oauth --oauth-scope channel:read
+pixi global install -c https://prefix.dev/prefix-os/experimental celeste
+```
+
+Then run an example:
+
 ```sh
 git clone https://github.com/prefix-dev/celeste-examples
 cd celeste-examples/python-colors
-prefix-os run --node <device>
+celeste run --node <device>
 ```
 
 On a macOS or Windows device, add `--isolation best-effort`.
