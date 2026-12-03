@@ -6,14 +6,14 @@ A small Pixi project that prints a colorful report about the device it runs on, 
 x86-64, ARM64 or RISC-V processor (like a Raspberry Pi or an NVIDIA Jetson), a Mac with Apple
 silicon, and a Windows PC.
 
-`pixi.toml` tells prefix-os what to run and which project files to ship:
+`pixi.toml` tells celeste what to run and which project files to ship:
 
 ```toml
-[tool.prefix-os]
+[tool.celeste]
 environment = "default"
 entrypoint = ["python", "colors.py"]
 
-[tool.prefix-os.files]
+[tool.celeste.files]
 include = ["colors.py"]
 ```
 
@@ -22,12 +22,12 @@ include = ["colors.py"]
 From this directory:
 
 ```sh
-prefix-os run --node <device>
+celeste run --node <device>
 ```
 
 On a macOS or Windows device, add `--isolation best-effort`. The device downloads the packages for
 its own platform from `pixi.lock`; a second run sends nothing new. Output is forced to color even
-though `prefix-os run` forwards it through a pipe; set `NO_COLOR=1` in the environment to turn that
+though `celeste run` forwards it through a pipe; set `NO_COLOR=1` in the environment to turn that
 off.
 
 After changing dependencies, run `pixi lock` to update `pixi.lock` for every platform.

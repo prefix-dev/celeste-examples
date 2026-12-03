@@ -1,6 +1,6 @@
 """Print a colorful report about the device this runs on.
 
-Example application for `prefix-os run`: it needs nothing from the device
+Example application for `celeste run`: it needs nothing from the device
 beyond the environment in pixi.lock and this file.
 """
 
@@ -16,7 +16,7 @@ from rich.progress import track
 from rich.table import Table
 from rich.text import Text
 
-# `prefix-os run` forwards output through a pipe, so rich would see no
+# `celeste run` forwards output through a pipe, so rich would see no
 # terminal and drop the colors. Force them unless NO_COLOR asks otherwise.
 console = Console(force_terminal="NO_COLOR" not in os.environ, width=72)
 
@@ -52,7 +52,7 @@ def gradient_bar(width: int = 64) -> Text:
 
 
 def main() -> None:
-    console.print(Panel(rainbow("Hello from prefix-os!"), expand=False, border_style="magenta"))
+    console.print(Panel(rainbow("Hello from Celeste!"), expand=False, border_style="magenta"))
     console.print(device_table())
     console.print()
     console.print(gradient_bar())

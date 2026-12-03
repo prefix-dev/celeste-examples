@@ -24,15 +24,15 @@ viewer = "rerun --connect rerun+http://127.0.0.1:9876/proxy"
 [environments]
 viewer = { features = ["viewer"], no-default-feature = true }
 
-[tool.prefix-os]
+[tool.celeste]
 environment = "default"
 entrypoint = ["python", "-u", "robot.py"]
 stop-timeout-seconds = 5
 
-[tool.prefix-os.files]
+[tool.celeste.files]
 include = ["robot.py"]
 
 # Rerun's gRPC stream, which the viewer reads the recording from. It is HTTP
-# (HTTP/2), so `prefix-os run` forwards it.
-[tool.prefix-os.ports]
+# (HTTP/2), so `celeste run` forwards it.
+[tool.celeste.ports]
 stream = { port = 9876, protocol = "http" }

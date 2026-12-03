@@ -6,11 +6,11 @@ The application serves the recording on Rerun's gRPC port 9876, inside the devic
 `pixi.toml` declares it:
 
 ```toml
-[tool.prefix-os.ports]
+[tool.celeste.ports]
 stream = { port = 9876, protocol = "http" }
 ```
 
-The project has two environments. `default` is the rover, which `prefix-os run` installs on the
+The project has two environments. `default` is the rover, which `celeste run` installs on the
 device. `viewer` is Rerun's viewer, which runs on this computer; it declares only `rerun-sdk`, the
 package conda-forge ships the viewer in, at the version the rover logs with.
 
@@ -19,7 +19,7 @@ package conda-forge ships the viewer in, at the version the rover logs with.
 In one terminal, from this directory, start the rover on a device:
 
 ```sh
-prefix-os run --node <device>
+celeste run --node <device>
 ```
 
 On a macOS or Windows device, add `--isolation best-effort`.
@@ -27,7 +27,7 @@ On a macOS or Windows device, add `--isolation best-effort`.
 Once it runs, `run` forwards the stream and says where:
 
 ```text
-prefix-os: stream (9876) at http://127.0.0.1:9876
+celeste: stream (9876) at http://127.0.0.1:9876
 streaming on port 9876; watch it with `pixi run viewer`
 ```
 

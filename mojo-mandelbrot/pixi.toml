@@ -11,9 +11,9 @@ python = "3.14.*"
 # Runs the race on this computer, to try it without a device.
 start = "python race.py"
 
-[tool.prefix-os]
+[tool.celeste]
 environment = "default"
 entrypoint = ["python", "race.py"]
 
-[tool.prefix-os.files]
+[tool.celeste.files]
 include = ["race.py", "escape.mojo", "cpu.mojo", "gpu.mojo"]

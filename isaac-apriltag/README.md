@@ -31,19 +31,19 @@ The ROS nodes talk through a Zenoh router on the run's loopback, as in the `ros-
 Rerun's port leaves the device:
 
 ```toml
-[tool.prefix-os.ports]
+[tool.celeste.ports]
 stream = { port = 9876, protocol = "http" }
 ```
 
 ## Run it
 
-`prefix-os run` downloads the packages on this computer, so the computer needs read access to the
+`celeste run` downloads the packages on this computer, so the computer needs read access to the
 private `prefix-dev/nvidia` channel (`pixi auth login prefix.dev`).
 
 In one terminal, from this directory, start the demo on the device:
 
 ```sh
-prefix-os run --node <device>
+celeste run --node <device>
 ```
 
 In a second terminal, from this directory, open the viewer, which connects to the forwarded port
