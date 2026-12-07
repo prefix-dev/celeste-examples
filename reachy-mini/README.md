@@ -23,12 +23,14 @@ It runs on an NVIDIA Jetson AGX Thor. Plug the Reachy Mini Lite's USB cable into
 the robot on. From this directory:
 
 ```sh
-celeste run --node <device> --usb-serial /dev/ttyACM0
+celeste run --node <device>
 ```
 
-`--usb-serial` gives the app the robot's motor port; the app reaches the robot's microphone,
-speaker and camera without a grant, like every app on a prefix-os image. If the robot's port has
-another number, `ls /dev/ttyACM*` in `celeste shell --node <device>` shows it.
+The app reaches the robot's motor port, microphone, speaker and camera without a grant, like every
+app on a prefix-os image, and the daemon finds the motor port by itself. On an image from before
+December 2026, which gives apps neither the serial ports nor the sound card, add
+`--usb-serial /dev/ttyACM0` (`ls /dev/ttyACM*` in `celeste shell --node <device>` shows the
+number), and Reachy can only be typed to.
 
 The first run sends the device llama.cpp and the three models, about 6 GB; later runs send only
 what changed. Once Reachy is ready, `run` forwards the page and says where:
