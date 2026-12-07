@@ -16,10 +16,12 @@ websockify = "*"
 [tasks]
 # Runs the desktop on this computer, to try it without a device.
 start = "python -u desktop.py"
+# Mirrors this computer's own desktop on display :0 instead.
+mirror = "python -u desktop.py --display :0"
 
 [tool.celeste]
 environment = "default"
-entrypoint = ["python", "-u", "desktop.py"]
+entrypoint = ["python", "-u", "desktop.py", "--display", "auto"]
 stop-timeout-seconds = 10
 
 [tool.celeste.files]

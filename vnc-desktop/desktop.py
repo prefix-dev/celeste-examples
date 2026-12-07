@@ -1,9 +1,18 @@
 """A desktop on the device, shown in your browser.
 
-Starts a virtual X display (Xvfb), shares it over VNC with x11vnc on
-127.0.0.1:5900, and serves noVNC through websockify on 127.0.0.1:6080, which
-turns the browser's WebSocket into the VNC connection. The program in
-`DESKTOP_APP` (by default `demo.py`) runs on the display.
+Shares an X display over VNC with x11vnc on 127.0.0.1:5900, and serves noVNC
+through websockify on 127.0.0.1:6080, which turns the browser's WebSocket into
+the VNC connection.
+
+`--display` picks the display:
+
+- none (the default): starts a virtual display (Xvfb) and runs the program in
+  `DESKTOP_APP` (by default `demo.py`) on it.
+- `:0` or another name: mirrors that existing display, such as the desktop on
+  the device's own monitor. The run needs access to its socket in
+  /tmp/.X11-unix and to its X authority, so it must not be isolated.
+- `auto`: mirrors :0 when its socket is visible, which is the case only when
+  the run is not isolated, and starts a virtual display otherwise.
 
 Everything listens on loopback only. On a device, the ports `pixi.toml`
 declares are reached through `celeste run` or `celeste apps port-forward`.
@@ -12,6 +21,7 @@ If any process ends, the others are stopped and the application exits, so a
 restart policy starts the whole desktop again.
 """
 
+import argparse
 import json
 import os
 import signal
@@ -69,7 +79,18 @@ def web_root() -> Path:
     return root
 
 
+def shared_display(requested: str | None) -> str | None:
+    """The existing display to mirror, or `None` to start a virtual one."""
+    if requested != "auto":
+        return requested
+    return ":0" if Path("/tmp/.X11-unix/X0").is_socket() else None
+
+
 def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--display", help="display to mirror, or 'auto'")
+    shared = shared_display(parser.parse_args().display)
+
     stopping = False
 
     def stop(signum, _frame):
@@ -81,20 +102,34 @@ def main() -> int:
 
     processes = []
     try:
-        xvfb, display = start_display()
-        processes.append(xvfb)
+        if shared is None:
+            xvfb, display = start_display()
+            processes.append(xvfb)
+            auth = []
+        else:
+            display = shared
+            # The desktop user's own X authority works by default. A display
+            # manager's, such as LightDM's, only root may read; x11vnc's
+            # `guess` finds it then.
+            if "XAUTHORITY" in os.environ:
+                auth = ["-auth", os.environ["XAUTHORITY"]]
+            elif os.geteuid() == 0:
+                auth = ["-auth", "guess"]
+            else:
+                auth = []
         env = dict(os.environ, DISPLAY=display)
         processes.append(subprocess.Popen(
-            ["x11vnc", "-display", display, "-localhost", "-rfbport", str(VNC_PORT),
-             "-forever", "-shared", "-nopw", "-quiet"],
+            ["x11vnc", "-display", display, *auth, "-localhost",
+             "-rfbport", str(VNC_PORT), "-forever", "-shared", "-nopw", "-quiet"],
             env=env,
         ))
         processes.append(subprocess.Popen(
             ["websockify", "--web", str(web_root()),
              f"127.0.0.1:{WEB_PORT}", f"127.0.0.1:{VNC_PORT}"],
         ))
-        processes.append(subprocess.Popen(APP, env=env))
-        print(f"desktop {display} ({GEOMETRY}) at http://127.0.0.1:{WEB_PORT}, "
+        if shared is None:
+            processes.append(subprocess.Popen(APP, env=env))
+        print(f"desktop {display} at http://127.0.0.1:{WEB_PORT}, "
               f"VNC on 127.0.0.1:{VNC_PORT}", flush=True)
 
         # Wait until a signal arrives or any process ends.
