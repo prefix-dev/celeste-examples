@@ -1,0 +1,30 @@
+[workspace]
+name = "vnc-desktop"
+channels = ["conda-forge"]
+platforms = ["linux-64", "linux-aarch64"]
+
+[dependencies]
+python = "3.13.*"
+tk = "*"
+fonts-conda-ecosystem = "*"
+xorg-xvfb-server = "*"
+xkeyboard-config = "*"
+x11vnc = "*"
+novnc = "*"
+websockify = "*"
+
+[tasks]
+# Runs the desktop on this computer, to try it without a device.
+start = "python -u desktop.py"
+
+[tool.celeste]
+environment = "default"
+entrypoint = ["python", "-u", "desktop.py"]
+stop-timeout-seconds = 10
+
+[tool.celeste.files]
+include = ["desktop.py", "demo.py"]
+
+[tool.celeste.ports]
+desktop = { port = 6080, protocol = "http" }
+vnc = { port = 5900 }

@@ -6,6 +6,7 @@ Pixi projects to run on a device with the `celeste` CLI. Each directory is one e
 | --- | --- | --- |
 | [python-colors](python-colors) | A colorful device report, the quickest first run | Any device |
 | [port-forward](port-forward) | A web dashboard on the device, opened in your browser | Any device |
+| [vnc-desktop](vnc-desktop) | A desktop on the device, shown in your browser through noVNC | Linux devices |
 | [rerun](rerun) | A simulated rover, watched live in Rerun on your computer | Any device |
 | [ros-robot](ros-robot) | A simulated ROS 2 TurtleBot3, shown in RViz2 and driven from your computer | Any device |
 | [isaac-apriltag](isaac-apriltag) | Isaac ROS AprilTag on the GPU locating a camera, watched in Rerun | NVIDIA Jetson AGX Thor |
