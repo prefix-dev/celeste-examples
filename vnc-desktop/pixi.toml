@@ -3,6 +3,10 @@ name = "vnc-desktop"
 channels = ["conda-forge"]
 platforms = ["linux-64", "linux-aarch64"]
 
+# Weston needs glibc 2.34 or later.
+[system-requirements]
+libc = "2.34"
+
 [dependencies]
 python = "3.13.*"
 tk = "*"
@@ -12,6 +16,7 @@ xkeyboard-config = "*"
 x11vnc = "*"
 novnc = "*"
 websockify = "*"
+weston = "*"
 
 [tasks]
 # Runs the desktop on this computer, to try it without a device.
@@ -20,6 +25,8 @@ start = "python -u desktop.py"
 mirror = "python -u desktop.py --display :0"
 # Runs this computer's own Xfce on a virtual display of its own.
 session = "python -u desktop.py --display session"
+# Runs the Weston Wayland compositor on a virtual display of its own.
+wayland = "python -u desktop.py --display wayland"
 
 [tool.celeste]
 environment = "default"

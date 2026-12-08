@@ -14,6 +14,9 @@ the VNC connection.
 - `session`: starts a virtual display and runs the device's own Xfce session
   on it, as a fresh login for the run's account. It needs Xfce installed on
   the device, not in the environment, and works under strict isolation.
+- `wayland`: starts a virtual display and runs the Weston compositor on it,
+  so Wayland programs have a desktop. The program in `DESKTOP_APP` (by
+  default `weston-terminal`) runs on Weston.
 - `auto`: mirrors :0 when its socket is visible, which is the case only when
   the run is not isolated. Otherwise it runs `session` when the device has
   Xfce, and the program in `DESKTOP_APP` on a virtual display when it has not.
@@ -89,6 +92,27 @@ def web_root() -> Path:
 SYSTEM_PATH = "/usr/local/bin:/usr/bin:/bin"
 
 
+def weston_command(env: dict[str, str]) -> list[str]:
+    """Weston drawing into the virtual display as one window that fills it,
+    and prepares `env` so Wayland programs reach it: a runtime directory of
+    the run's own holding the compositor's socket."""
+    width, height = GEOMETRY.split("x")
+    runtime = tempfile.mkdtemp(prefix="desktop-runtime-")
+    env["XDG_RUNTIME_DIR"] = runtime
+    env["WAYLAND_DISPLAY"] = "wayland-desktop"
+    return ["weston", "--backend=x11", "--renderer=pixman",
+            f"--width={width}", f"--height={height}",
+            "--socket=wayland-desktop", "--idle-time=0"]
+
+
+def wait_for_socket(path: Path, process: subprocess.Popen) -> None:
+    """Waits until `process` listens on `path`, or fails when it ended."""
+    while not path.is_socket():
+        if process.poll() is not None:
+            raise SystemExit(f"{process.args[0]} exited with {process.returncode}")
+        signal.sigtimedwait([signal.SIGCHLD], 0.1)
+
+
 def missing_for_session() -> list[str]:
     """The programs `session` runs that the device lacks."""
     return [name for name in ("xfce4-session", "dbus-run-session")
@@ -117,7 +141,7 @@ def session_command(env: dict[str, str]) -> list[str]:
 
 def shared_display(requested: str | None) -> str | None:
     """The existing display to mirror, or `None` to start a virtual one."""
-    if requested == "session":
+    if requested in ("session", "wayland"):
         return None
     if requested != "auto":
         return requested
@@ -127,7 +151,7 @@ def shared_display(requested: str | None) -> str | None:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument(
-        "--display", help="display to mirror, 'session' or 'auto'")
+        "--display", help="display to mirror, 'session', 'wayland' or 'auto'")
     requested = parser.parse_args().display
     shared = shared_display(requested)
     if requested == "auto" and shared is None:
@@ -178,9 +202,19 @@ def main() -> int:
             processes.append(subprocess.Popen(
                 session_command(session_env), env=session_env,
                 start_new_session=True))
+        elif requested == "wayland":
+            wayland_env = dict(env)
+            weston = subprocess.Popen(weston_command(wayland_env), env=wayland_env)
+            processes.append(weston)
+            wait_for_socket(
+                Path(wayland_env["XDG_RUNTIME_DIR"], wayland_env["WAYLAND_DISPLAY"]),
+                weston)
+            app = os.environ.get("DESKTOP_APP", "weston-terminal").split()
+            processes.append(subprocess.Popen(app, env=wayland_env))
         elif shared is None:
             processes.append(subprocess.Popen(APP, env=env))
-        mode = "mirror" if shared else requested if requested == "session" else "demo"
+        mode = ("mirror" if shared
+                else requested if requested in ("session", "wayland") else "demo")
         print(f"desktop {display} ({mode}) at http://127.0.0.1:{WEB_PORT}, "
               f"VNC on 127.0.0.1:{VNC_PORT}", flush=True)
 
