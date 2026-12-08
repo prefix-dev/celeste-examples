@@ -19,7 +19,7 @@ the VNC connection.
   default `weston-terminal`) runs on Weston.
 - `auto`: mirrors :0 when its socket is visible, which is the case only when
   the run is not isolated. Otherwise it runs `session` when the device has
-  Xfce, and the program in `DESKTOP_APP` on a virtual display when it has not.
+  Xfce, and `wayland` when it has not.
 
 Everything listens on loopback only. On a device, the ports `pixi.toml`
 declares are reached through `celeste run` or `celeste apps port-forward`.
@@ -158,6 +158,7 @@ def main() -> int:
         if missing := missing_for_session():
             print(f"no Xfce session: {', '.join(missing)} not found in "
                   f"{SYSTEM_PATH}", flush=True)
+            requested = "wayland"
         else:
             requested = "session"
 
