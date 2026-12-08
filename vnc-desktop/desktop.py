@@ -15,7 +15,8 @@ the VNC connection.
   on it, as a fresh login for the run's account. It needs Xfce installed on
   the device, not in the environment, and works under strict isolation.
 - `auto`: mirrors :0 when its socket is visible, which is the case only when
-  the run is not isolated, and starts a virtual display otherwise.
+  the run is not isolated. Otherwise it runs `session` when the device has
+  Xfce, and the program in `DESKTOP_APP` on a virtual display when it has not.
 
 Everything listens on loopback only. On a device, the ports `pixi.toml`
 declares are reached through `celeste run` or `celeste apps port-forward`.
@@ -88,13 +89,17 @@ def web_root() -> Path:
 SYSTEM_PATH = "/usr/local/bin:/usr/bin:/bin"
 
 
+def has_session() -> bool:
+    """Whether the device has the programs `session` runs."""
+    return all(shutil.which(name, path=SYSTEM_PATH)
+               for name in ("xfce4-session", "dbus-run-session"))
+
+
 def session_command(env: dict[str, str]) -> list[str]:
     """The device's Xfce session in a D-Bus session of its own, and prepares
     `env` for it: the device's programs first, and a writable home and runtime
     directory, since the run's account may have neither."""
-    session = shutil.which("xfce4-session", path=SYSTEM_PATH)
-    dbus = shutil.which("dbus-run-session", path=SYSTEM_PATH)
-    if session is None or dbus is None:
+    if not has_session():
         raise SystemExit("--display session needs xfce4-session and "
                          "dbus-run-session installed on the device")
     env["PATH"] = f"{SYSTEM_PATH}:{env.get('PATH', '')}"
@@ -106,7 +111,8 @@ def session_command(env: dict[str, str]) -> list[str]:
         env["XDG_RUNTIME_DIR"] = tempfile.mkdtemp(prefix="desktop-runtime-")
     env["XDG_SESSION_TYPE"] = "x11"
     env["XDG_CURRENT_DESKTOP"] = "XFCE"
-    return [dbus, "--", session]
+    return [shutil.which("dbus-run-session", path=SYSTEM_PATH), "--",
+            shutil.which("xfce4-session", path=SYSTEM_PATH)]
 
 
 def shared_display(requested: str | None) -> str | None:
@@ -124,6 +130,8 @@ def main() -> int:
         "--display", help="display to mirror, 'session' or 'auto'")
     requested = parser.parse_args().display
     shared = shared_display(requested)
+    if requested == "auto" and shared is None and has_session():
+        requested = "session"
 
     stopping = False
 
@@ -168,7 +176,8 @@ def main() -> int:
                 start_new_session=True))
         elif shared is None:
             processes.append(subprocess.Popen(APP, env=env))
-        print(f"desktop {display} at http://127.0.0.1:{WEB_PORT}, "
+        mode = "mirror" if shared else requested if requested == "session" else "demo"
+        print(f"desktop {display} ({mode}) at http://127.0.0.1:{WEB_PORT}, "
               f"VNC on 127.0.0.1:{VNC_PORT}", flush=True)
 
         # Wait until a signal arrives or any process ends.
