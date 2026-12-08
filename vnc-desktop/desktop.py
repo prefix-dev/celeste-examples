@@ -89,19 +89,19 @@ def web_root() -> Path:
 SYSTEM_PATH = "/usr/local/bin:/usr/bin:/bin"
 
 
-def has_session() -> bool:
-    """Whether the device has the programs `session` runs."""
-    return all(shutil.which(name, path=SYSTEM_PATH)
-               for name in ("xfce4-session", "dbus-run-session"))
+def missing_for_session() -> list[str]:
+    """The programs `session` runs that the device lacks."""
+    return [name for name in ("xfce4-session", "dbus-run-session")
+            if shutil.which(name, path=SYSTEM_PATH) is None]
 
 
 def session_command(env: dict[str, str]) -> list[str]:
     """The device's Xfce session in a D-Bus session of its own, and prepares
     `env` for it: the device's programs first, and a writable home and runtime
     directory, since the run's account may have neither."""
-    if not has_session():
-        raise SystemExit("--display session needs xfce4-session and "
-                         "dbus-run-session installed on the device")
+    if missing := missing_for_session():
+        raise SystemExit(f"--display session needs {', '.join(missing)} "
+                         f"in {SYSTEM_PATH} on the device")
     env["PATH"] = f"{SYSTEM_PATH}:{env.get('PATH', '')}"
     home = env.get("HOME", "")
     if not (home and os.access(home, os.W_OK)):
@@ -130,8 +130,12 @@ def main() -> int:
         "--display", help="display to mirror, 'session' or 'auto'")
     requested = parser.parse_args().display
     shared = shared_display(requested)
-    if requested == "auto" and shared is None and has_session():
-        requested = "session"
+    if requested == "auto" and shared is None:
+        if missing := missing_for_session():
+            print(f"no Xfce session: {', '.join(missing)} not found in "
+                  f"{SYSTEM_PATH}", flush=True)
+        else:
+            requested = "session"
 
     stopping = False
 
