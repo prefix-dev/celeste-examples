@@ -18,6 +18,8 @@ websockify = "*"
 start = "python -u desktop.py"
 # Mirrors this computer's own desktop on display :0 instead.
 mirror = "python -u desktop.py --display :0"
+# Runs this computer's own Xfce on a virtual display of its own.
+session = "python -u desktop.py --display session"
 
 [tool.celeste]
 environment = "default"

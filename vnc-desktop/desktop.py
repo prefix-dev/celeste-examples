@@ -11,6 +11,9 @@ the VNC connection.
 - `:0` or another name: mirrors that existing display, such as the desktop on
   the device's own monitor. The run needs access to its socket in
   /tmp/.X11-unix and to its X authority, so it must not be isolated.
+- `session`: starts a virtual display and runs the device's own Xfce session
+  on it, as a fresh login for the run's account. It needs Xfce installed on
+  the device, not in the environment, and works under strict isolation.
 - `auto`: mirrors :0 when its socket is visible, which is the case only when
   the run is not isolated, and starts a virtual display otherwise.
 
@@ -28,6 +31,7 @@ import signal
 import subprocess
 import sys
 import tempfile
+import shutil
 from pathlib import Path
 
 GEOMETRY = os.environ.get("DESKTOP_GEOMETRY", "1280x720")
@@ -79,8 +83,36 @@ def web_root() -> Path:
     return root
 
 
+# The device's own programs, ahead of the environment's: the session must use
+# the device's libraries and D-Bus, not the environment's.
+SYSTEM_PATH = "/usr/local/bin:/usr/bin:/bin"
+
+
+def session_command(env: dict[str, str]) -> list[str]:
+    """The device's Xfce session in a D-Bus session of its own, and prepares
+    `env` for it: the device's programs first, and a writable home and runtime
+    directory, since the run's account may have neither."""
+    session = shutil.which("xfce4-session", path=SYSTEM_PATH)
+    dbus = shutil.which("dbus-run-session", path=SYSTEM_PATH)
+    if session is None or dbus is None:
+        raise SystemExit("--display session needs xfce4-session and "
+                         "dbus-run-session installed on the device")
+    env["PATH"] = f"{SYSTEM_PATH}:{env.get('PATH', '')}"
+    home = env.get("HOME", "")
+    if not (home and os.access(home, os.W_OK)):
+        env["HOME"] = tempfile.mkdtemp(prefix="desktop-home-")
+    runtime = env.get("XDG_RUNTIME_DIR", "")
+    if not (runtime and os.access(runtime, os.W_OK)):
+        env["XDG_RUNTIME_DIR"] = tempfile.mkdtemp(prefix="desktop-runtime-")
+    env["XDG_SESSION_TYPE"] = "x11"
+    env["XDG_CURRENT_DESKTOP"] = "XFCE"
+    return [dbus, "--", session]
+
+
 def shared_display(requested: str | None) -> str | None:
     """The existing display to mirror, or `None` to start a virtual one."""
+    if requested == "session":
+        return None
     if requested != "auto":
         return requested
     return ":0" if Path("/tmp/.X11-unix/X0").is_socket() else None
@@ -88,8 +120,10 @@ def shared_display(requested: str | None) -> str | None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--display", help="display to mirror, or 'auto'")
-    shared = shared_display(parser.parse_args().display)
+    parser.add_argument(
+        "--display", help="display to mirror, 'session' or 'auto'")
+    requested = parser.parse_args().display
+    shared = shared_display(requested)
 
     stopping = False
 
@@ -127,7 +161,12 @@ def main() -> int:
             ["websockify", "--web", str(web_root()),
              f"127.0.0.1:{WEB_PORT}", f"127.0.0.1:{VNC_PORT}"],
         ))
-        if shared is None:
+        if requested == "session":
+            session_env = dict(env)
+            processes.append(subprocess.Popen(
+                session_command(session_env), env=session_env,
+                start_new_session=True))
+        elif shared is None:
             processes.append(subprocess.Popen(APP, env=env))
         print(f"desktop {display} at http://127.0.0.1:{WEB_PORT}, "
               f"VNC on 127.0.0.1:{VNC_PORT}", flush=True)
