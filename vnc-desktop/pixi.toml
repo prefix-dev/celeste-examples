@@ -44,3 +44,4 @@ include = ["desktop.py", "demo.py", "rdp_web.py"]
 [tool.celeste.ports]
 desktop = { port = 6080, protocol = "http" }
 vnc = { port = 5900 }
+rdp = { port = 3389 }

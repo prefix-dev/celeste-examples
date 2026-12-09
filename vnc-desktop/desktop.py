@@ -222,6 +222,9 @@ def main() -> int:
             ))
             print(f"desktop (rdp) at http://127.0.0.1:{WEB_PORT}, "
                   f"RDP on 127.0.0.1:{RDP_PORT}", flush=True)
+            # Only someone who may reach the application's ports can use it,
+            # through a forward, so the output may name it for RDP clients.
+            print(f"RDP login: user {RDP_USER}, password {password}", flush=True)
         else:
             if shared is None:
                 xvfb, display = start_display()
