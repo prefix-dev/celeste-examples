@@ -17,6 +17,9 @@ x11vnc = "*"
 novnc = "*"
 websockify = "*"
 weston = "*"
+# Weston loads its RDP server from FreeRDP when it starts.
+freerdp = "*"
+websockets = "*"
 
 [tasks]
 # Runs the desktop on this computer, to try it without a device.
@@ -27,6 +30,8 @@ mirror = "python -u desktop.py --display :0"
 session = "python -u desktop.py --display session"
 # Runs the Weston Wayland compositor on a virtual display of its own.
 wayland = "python -u desktop.py --display wayland"
+# Runs Weston as an RDP server, shown in the browser with IronRDP.
+rdp = "python -u desktop.py --display rdp"
 
 [tool.celeste]
 environment = "default"
@@ -34,7 +39,7 @@ entrypoint = ["python", "-u", "desktop.py", "--display", "auto"]
 stop-timeout-seconds = 10
 
 [tool.celeste.files]
-include = ["desktop.py", "demo.py"]
+include = ["desktop.py", "demo.py", "rdp_web.py"]
 
 [tool.celeste.ports]
 desktop = { port = 6080, protocol = "http" }

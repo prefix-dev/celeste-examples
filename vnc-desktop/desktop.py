@@ -17,9 +17,14 @@ the VNC connection.
 - `wayland`: starts a virtual display and runs the Weston compositor on it,
   so Wayland programs have a desktop. The program in `DESKTOP_APP` (by
   default `weston-terminal`) runs on Weston.
+- `rdp`: runs Weston as an RDP server on 127.0.0.1:3389 instead, with no X
+  display or VNC, and the program in `DESKTOP_APP` (by default
+  `weston-terminal`) on it. `rdp_web.py` serves IronRDP, an RDP client that
+  runs in the browser, on 127.0.0.1:6080. The browser loads IronRDP from the
+  jsDelivr CDN, so it needs internet access.
 - `auto`: mirrors :0 when its socket is visible, which is the case only when
   the run is not isolated. Otherwise it runs `session` when the device has
-  Xfce, and `wayland` when it has not.
+  Xfce, and `rdp` when it has not.
 
 Everything listens on loopback only. On a device, the ports `pixi.toml`
 declares are reached through `celeste run` or `celeste apps port-forward`.
@@ -31,6 +36,7 @@ restart policy starts the whole desktop again.
 import argparse
 import json
 import os
+import secrets
 import signal
 import subprocess
 import sys
@@ -42,6 +48,9 @@ GEOMETRY = os.environ.get("DESKTOP_GEOMETRY", "1280x720")
 VNC_PORT = 5900
 WEB_PORT = 6080
 APP = os.environ.get("DESKTOP_APP", f"{sys.executable} -u demo.py").split()
+WAYLAND_APP = os.environ.get("DESKTOP_APP", "weston-terminal").split()
+RDP_PORT = 3389
+RDP_USER = "desktop"
 
 # noVNC reads these on load: connect at once, scale the desktop to the window
 # and reconnect when the connection drops.
@@ -92,17 +101,46 @@ def web_root() -> Path:
 SYSTEM_PATH = "/usr/local/bin:/usr/bin:/bin"
 
 
-def weston_command(env: dict[str, str]) -> list[str]:
-    """Weston drawing into the virtual display as one window that fills it,
-    and prepares `env` so Wayland programs reach it: a runtime directory of
-    the run's own holding the compositor's socket."""
+def weston_command(env: dict[str, str], backend: list[str]) -> list[str]:
+    """Weston with `backend`'s arguments, and prepares `env` so Wayland
+    programs reach it: a runtime directory of the run's own holding the
+    compositor's socket."""
     width, height = GEOMETRY.split("x")
     runtime = tempfile.mkdtemp(prefix="desktop-runtime-")
     env["XDG_RUNTIME_DIR"] = runtime
     env["WAYLAND_DISPLAY"] = "wayland-desktop"
-    return ["weston", "--backend=x11", "--renderer=pixman",
+    return ["weston", *backend, "--renderer=pixman",
             f"--width={width}", f"--height={height}",
             "--socket=wayland-desktop", "--idle-time=0"]
+
+
+def rdp_backend(password: str) -> list[str]:
+    """Weston's arguments to serve RDP on 127.0.0.1, with a self-signed
+    certificate and the account `RDP_USER` with `password`: IronRDP always
+    logs in, and Weston checks the login against this account alone."""
+    files = Path(tempfile.mkdtemp(prefix="desktop-rdp-"))
+    subprocess.run(["winpr-makecert", "-rdp", "-silent", "-path", str(files),
+                    "-n", "desktop"], check=True, stdout=subprocess.DEVNULL)
+    account = subprocess.run(["winpr-hash", "-u", RDP_USER, "-p", password, "-f", "sam"],
+                             check=True, capture_output=True, text=True).stdout
+    (files / "sam").write_text(account)
+    (files / "weston.ini").write_text(f"[rdp]\nnla-ntlm-db={files / 'sam'}\n")
+    return [f"--config={files / 'weston.ini'}", "--backend=rdp",
+            "--address=127.0.0.1", f"--port={RDP_PORT}",
+            f"--rdp-tls-cert={files / 'desktop.crt'}",
+            f"--rdp-tls-key={files / 'desktop.key'}"]
+
+
+def start_wayland_app(processes: list[subprocess.Popen], backend: list[str],
+                      env: dict[str, str]) -> None:
+    """Starts Weston with `backend`'s arguments and the program in
+    `DESKTOP_APP` on it, adding both to `processes`."""
+    wayland_env = dict(env)
+    weston = subprocess.Popen(weston_command(wayland_env, backend), env=wayland_env)
+    processes.append(weston)
+    wait_for_socket(
+        Path(wayland_env["XDG_RUNTIME_DIR"], wayland_env["WAYLAND_DISPLAY"]), weston)
+    processes.append(subprocess.Popen(WAYLAND_APP, env=wayland_env))
 
 
 def wait_for_socket(path: Path, process: subprocess.Popen) -> None:
@@ -141,7 +179,7 @@ def session_command(env: dict[str, str]) -> list[str]:
 
 def shared_display(requested: str | None) -> str | None:
     """The existing display to mirror, or `None` to start a virtual one."""
-    if requested in ("session", "wayland"):
+    if requested in ("session", "wayland", "rdp"):
         return None
     if requested != "auto":
         return requested
@@ -151,14 +189,14 @@ def shared_display(requested: str | None) -> str | None:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument(
-        "--display", help="display to mirror, 'session', 'wayland' or 'auto'")
+        "--display", help="display to mirror, 'session', 'wayland', 'rdp' or 'auto'")
     requested = parser.parse_args().display
     shared = shared_display(requested)
     if requested == "auto" and shared is None:
         if missing := missing_for_session():
             print(f"no Xfce session: {', '.join(missing)} not found in "
                   f"{SYSTEM_PATH}", flush=True)
-            requested = "wayland"
+            requested = "rdp"
         else:
             requested = "session"
 
@@ -173,51 +211,56 @@ def main() -> int:
 
     processes = []
     try:
-        if shared is None:
-            xvfb, display = start_display()
-            processes.append(xvfb)
-            auth = []
-        else:
-            display = shared
-            # The desktop user's own X authority works by default. A display
-            # manager's, such as LightDM's, only root may read; x11vnc's
-            # `guess` finds it then.
-            if "XAUTHORITY" in os.environ:
-                auth = ["-auth", os.environ["XAUTHORITY"]]
-            elif os.geteuid() == 0:
-                auth = ["-auth", "guess"]
-            else:
-                auth = []
-        env = dict(os.environ, DISPLAY=display)
-        processes.append(subprocess.Popen(
-            ["x11vnc", "-display", display, *auth, "-localhost",
-             "-rfbport", str(VNC_PORT), "-forever", "-shared", "-nopw", "-quiet"],
-            env=env,
-        ))
-        processes.append(subprocess.Popen(
-            ["websockify", "--web", str(web_root()),
-             f"127.0.0.1:{WEB_PORT}", f"127.0.0.1:{VNC_PORT}"],
-        ))
-        if requested == "session":
-            session_env = dict(env)
+        if requested == "rdp":
+            password = secrets.token_urlsafe(24)
+            start_wayland_app(processes, rdp_backend(password), dict(os.environ))
             processes.append(subprocess.Popen(
-                session_command(session_env), env=session_env,
-                start_new_session=True))
-        elif requested == "wayland":
-            wayland_env = dict(env)
-            weston = subprocess.Popen(weston_command(wayland_env), env=wayland_env)
-            processes.append(weston)
-            wait_for_socket(
-                Path(wayland_env["XDG_RUNTIME_DIR"], wayland_env["WAYLAND_DISPLAY"]),
-                weston)
-            app = os.environ.get("DESKTOP_APP", "weston-terminal").split()
-            processes.append(subprocess.Popen(app, env=wayland_env))
-        elif shared is None:
-            processes.append(subprocess.Popen(APP, env=env))
-        mode = ("mirror" if shared
-                else requested if requested in ("session", "wayland") else "demo")
-        print(f"desktop {display} ({mode}) at http://127.0.0.1:{WEB_PORT}, "
-              f"VNC on 127.0.0.1:{VNC_PORT}", flush=True)
+                [sys.executable, "-u", str(Path(__file__).with_name("rdp_web.py")),
+                 "--listen", f"127.0.0.1:{WEB_PORT}", "--rdp", f"127.0.0.1:{RDP_PORT}",
+                 "--username", RDP_USER],
+                env=dict(os.environ, DESKTOP_RDP_PASSWORD=password),
+            ))
+            print(f"desktop (rdp) at http://127.0.0.1:{WEB_PORT}, "
+                  f"RDP on 127.0.0.1:{RDP_PORT}", flush=True)
+        else:
+            if shared is None:
+                xvfb, display = start_display()
+                processes.append(xvfb)
+                auth = []
+            else:
+                display = shared
+                # The desktop user's own X authority works by default. A display
+                # manager's, such as LightDM's, only root may read; x11vnc's
+                # `guess` finds it then.
+                if "XAUTHORITY" in os.environ:
+                    auth = ["-auth", os.environ["XAUTHORITY"]]
+                elif os.geteuid() == 0:
+                    auth = ["-auth", "guess"]
+                else:
+                    auth = []
+            env = dict(os.environ, DISPLAY=display)
+            processes.append(subprocess.Popen(
+                ["x11vnc", "-display", display, *auth, "-localhost",
+                 "-rfbport", str(VNC_PORT), "-forever", "-shared", "-nopw", "-quiet"],
+                env=env,
+            ))
+            processes.append(subprocess.Popen(
+                ["websockify", "--web", str(web_root()),
+                 f"127.0.0.1:{WEB_PORT}", f"127.0.0.1:{VNC_PORT}"],
+            ))
+            if requested == "session":
+                session_env = dict(env)
+                processes.append(subprocess.Popen(
+                    session_command(session_env), env=session_env,
+                    start_new_session=True))
+            elif requested == "wayland":
+                start_wayland_app(processes, ["--backend=x11"], env)
+            elif shared is None:
+                processes.append(subprocess.Popen(APP, env=env))
+            mode = ("mirror" if shared
+                    else requested if requested in ("session", "wayland") else "demo")
+            print(f"desktop {display} ({mode}) at http://127.0.0.1:{WEB_PORT}, "
+                  f"VNC on 127.0.0.1:{VNC_PORT}", flush=True)
 
         # Wait until a signal arrives or any process ends.
         while not stopping:
