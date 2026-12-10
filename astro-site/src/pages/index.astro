@@ -1,0 +1,38 @@
+---
+import { Image } from "astro:assets";
+import Base from "../layouts/Base.astro";
+import hero from "../assets/gallery/landscape-01.png";
+---
+
+<Base title="Home">
+  <section class="hero">
+    <div>
+      <h1>A website served from a robot</h1>
+      <p class="lede">
+        This static Astro site runs on a Celeste device and reaches your browser through a port forward. Every page,
+        stylesheet, script and image crosses that forward, uncached, on each load.
+      </p>
+      <p><a href="/bench/">Run the benchmark</a> to measure it from this browser.</p>
+    </div>
+    <Image src={hero} alt="A generated landscape at dusk" widths={[480, 960, 1600]} sizes="(min-width: 60rem) 36rem, 100vw" loading="eager" />
+  </section>
+
+  <div class="cards">
+    <article class="card">
+      <h2><a href="/gallery/">Gallery</a></h2>
+      <p>Twelve photo-sized images in responsive WebP sizes: many requests of tens to hundreds of kilobytes.</p>
+    </article>
+    <article class="card">
+      <h2><a href="/notes/">Field notes</a></h2>
+      <p>Text-heavy pages with a few images each, like documentation or a blog.</p>
+    </article>
+    <article class="card">
+      <h2><a href="/downloads/">Downloads</a></h2>
+      <p>Files of 1, 10 and 50 MB that do not compress, to measure throughput.</p>
+    </article>
+    <article class="card">
+      <h2><a href="/bench/">Benchmark</a></h2>
+      <p>Loads every page with its assets, then the downloads, and reports times and rates.</p>
+    </article>
+  </div>
+</Base>

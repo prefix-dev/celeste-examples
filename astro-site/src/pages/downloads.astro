@@ -1,0 +1,38 @@
+---
+import { readFileSync } from "node:fs";
+import Base from "../layouts/Base.astro";
+
+interface Download {
+  path: string;
+  size: number;
+  sha256: string;
+}
+
+// Written by scripts/generate-assets.mjs, which `pixi run build` runs first.
+const downloads: Download[] = JSON.parse(readFileSync("public/files/index.json", "utf8"));
+const megabytes = (bytes: number) => `${bytes / 2 ** 20} MB`;
+---
+
+<Base title="Downloads" description="Incompressible files for throughput tests.">
+  <h1>Downloads</h1>
+  <p class="lede">
+    Random bytes from a fixed seed: no compression helps them along, and the digest shows that every byte arrived.
+  </p>
+  <table>
+    <thead>
+      <tr><th>File</th><th class="number">Size</th><th>SHA-256</th></tr>
+    </thead>
+    <tbody>
+      {
+        downloads.map((download) => (
+          <tr>
+            <td><a href={download.path} download>{download.path.split("/").pop()}</a></td>
+            <td class="number">{megabytes(download.size)}</td>
+            <td><code>{download.sha256.slice(0, 16)}…</code></td>
+          </tr>
+        ))
+      }
+    </tbody>
+  </table>
+  <p>From a terminal: <code>curl -o /dev/null -w '%{"{"}speed_download{"}"}\n' http://127.0.0.1:4321/files/50mb.bin</code></p>
+</Base>

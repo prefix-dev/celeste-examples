@@ -1,0 +1,18 @@
+---
+// The layout of a field note, the Markdown pages in src/pages/notes/.
+import Base from "./Base.astro";
+
+interface Props {
+  frontmatter: { title: string; date: string; summary: string };
+}
+
+const { frontmatter } = Astro.props;
+---
+
+<Base title={frontmatter.title} description={frontmatter.summary}>
+  <article class="note">
+    <p class="meta"><a href="/notes/">Field notes</a> · {frontmatter.date}</p>
+    <h1>{frontmatter.title}</h1>
+    <slot />
+  </article>
+</Base>
