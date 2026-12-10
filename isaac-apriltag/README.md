@@ -13,10 +13,9 @@ the room. The result streams to [Rerun](https://rerun.io) on your computer:
 No camera and no model download are needed: the scene is synthetic, so the true pose is known and
 the error is measured, not guessed.
 
-The device needs an NVIDIA Jetson with a CUDA 13 GPU running L4T R38.4.0 (like an NVIDIA Jetson
-AGX Thor): Isaac ROS from isaac-forge is built for that platform, and the Jetson BSP libraries,
-from the private `prefix-dev/nvidia` channel, are pinned to that release; see
-[Jetson libraries](#jetson-libraries).
+The device needs an NVIDIA Jetson AGX Thor running the prefix-os image: Isaac ROS from
+isaac-forge is built for Thor's CUDA 13 GPU, and the image provides the Jetson libraries it loads;
+see [Jetson libraries](#jetson-libraries).
 
 ## How it fits together
 
@@ -36,9 +35,6 @@ stream = { port = 9876, protocol = "http" }
 ```
 
 ## Run it
-
-`celeste run` downloads the packages on this computer, so the computer needs read access to the
-private `prefix-dev/nvidia` channel (`pixi auth login prefix.dev`).
 
 In one terminal, from this directory, start the demo on the device:
 
@@ -68,17 +64,17 @@ growth is not established.
 
 ## Jetson libraries
 
-The prefix-os image installs only `nvidia-l4t-core` and `nvidia-l4t-cuda`. Two things are
-missing for Isaac ROS AprilTag. `jetson-l4t-vpi-support`, pinned to the device's
-`/etc/nv_tegra_release`, provides both by pulling in smaller packages:
+Isaac ROS AprilTag needs two kinds of Jetson libraries beyond CUDA:
 
 - **Libraries VPI links.** `libapriltag_node.so` links isaac-forge's `vpi` 4.0.5, which needs
-  `libnvbufsurface`, `libnvmedia`, `libEGL_nvidia` and `libnvidia-opticalflow` from the BSP. Its
-  package does not declare them, so the component fails to load.
+  `libEGL_nvidia`, `libnvmedia`, `libnvbufsurface` and `libnvidia-opticalflow` from the BSP. Its
+  package does not declare them, so without them the component fails to load.
 - **The PTX JIT.** isaac-forge's `cuapriltags` has GPU code for sm_60 to sm_89 only, as PTX, and
-  Thor is sm_110. The driver JIT-compiles it with `libnvidia-ptxjitcompiler`, from
-  `nvidia-l4t-3d-core`. Without that library the node loads, answers every frame, and finds no
-  tags.
+  Thor is sm_110. The driver JIT-compiles it with `libnvidia-ptxjitcompiler`. Without that library
+  the node loads, answers every frame, and finds no tags.
+
+All of them belong to the device's Jetson Linux release, so they come from the prefix-os image,
+not from this workspace.
 
 The detector runs with `backends: CUDA` (cuAprilTags). VPI's own backends (`CPU`, `PVA`) need
 `libnvpvaumd_core.so` from `nvidia-l4t-pva` and abort at the first frame.

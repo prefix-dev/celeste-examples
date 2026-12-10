@@ -1,10 +1,6 @@
 [workspace]
 name = "isaac-apriltag"
-# prefix-dev/nvidia is private: it carries the Jetson BSP libraries (jetson-l4t-vpi-support).
-channels = [
-    "https://prefix.dev/isaac-forge/lyrical", "robostack-lyrical", "conda-forge",
-    "https://prefix.dev/prefix-dev/nvidia",
-]
+channels = ["https://prefix.dev/isaac-forge/lyrical", "robostack-lyrical", "conda-forge"]
 # Isaac ROS from isaac-forge is built for Jetson Thor only: sbsa, CUDA 13, glibc 2.39.
 # The other platforms lock the viewer alone.
 platforms = [
@@ -25,10 +21,6 @@ ros-lyrical-rclcpp-components = "*"
 py-opencv = "*"
 numpy = "*"
 rerun-sdk = "0.42.*"
-# The BSP libraries isaac-forge's VPI links that a minimal L4T image lacks (libnvmedia,
-# libEGL_nvidia, libnvidia-opticalflow, and libnvbufsurface via jetson-l4t-multimedia).
-# Pin to the device's /etc/nv_tegra_release: the Thor runs R38.4.0.
-jetson-l4t-vpi-support = { version = "==38.4.0", build = "jetson_experimental_2" }
 
 [target.linux-aarch64.tasks]
 # Runs the demo on this computer, without a device, when it meets the README's requirements.
