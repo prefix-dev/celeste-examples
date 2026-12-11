@@ -1,0 +1,11 @@
+{
+  "name": "astro-site",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "astro build"
+  },
+  "dependencies": {
+    "astro": "^7.5.0"
+  }
+}

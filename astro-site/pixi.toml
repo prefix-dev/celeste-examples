@@ -1,0 +1,35 @@
+[workspace]
+name = "astro-site"
+channels = ["conda-forge"]
+platforms = ["linux-64", "linux-aarch64", "osx-arm64", "win-64"]
+
+# Node.js builds the site on this computer and serves it on the device. The
+# device gets no npm packages: the server uses Node's standard library only.
+[dependencies]
+nodejs = "24.*"
+
+[tasks]
+# Generates the images and download files the site serves, then builds the
+# static site into dist/, which `celeste run` ships.
+install = "npm ci --no-audit --no-fund"
+assets = "node scripts/generate-assets.mjs"
+build = { cmd = "npx astro build", depends-on = ["install", "assets"] }
+# Serves dist/ on this computer, to try it, or to measure a baseline, without a device.
+start = "node serve.mjs"
+# Loads every file of dist/ from a running copy of the site and reports times
+# and throughput: `pixi run measure http://127.0.0.1:4321`.
+measure = "node scripts/measure.mjs"
+
+[tool.celeste]
+environment = "default"
+entrypoint = ["node", "serve.mjs"]
+stop-timeout-seconds = 5
+
+# dist/ is the build output, so .gitignore lists it; ship it regardless.
+# Without a build, `celeste run` stops here: `dist` matches no file.
+[tool.celeste.files]
+include = ["serve.mjs", "dist"]
+respect-gitignore = false
+
+[tool.celeste.ports]
+site = { port = 4321, protocol = "http" }

@@ -1,0 +1,29 @@
+---
+import Base from "../../layouts/Base.astro";
+
+interface Note {
+  url: string;
+  frontmatter: { title: string; date: string; summary: string };
+}
+
+const notes = Object.values(import.meta.glob<Note>("./*.md", { eager: true })).sort((a, b) =>
+  b.frontmatter.date.localeCompare(a.frontmatter.date),
+);
+---
+
+<Base title="Field notes">
+  <h1>Field notes</h1>
+  <div class="cards">
+    {
+      notes.map((note) => (
+        <article class="card">
+          <h2>
+            <a href={note.url + "/"}>{note.frontmatter.title}</a>
+          </h2>
+          <p class="meta">{note.frontmatter.date}</p>
+          <p>{note.frontmatter.summary}</p>
+        </article>
+      ))
+    }
+  </div>
+</Base>

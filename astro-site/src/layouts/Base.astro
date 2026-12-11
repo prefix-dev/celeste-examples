@@ -1,0 +1,50 @@
+---
+// The frame every page shares: head, navigation and footer.
+import "../styles/site.css";
+
+interface Props {
+  title: string;
+  description?: string;
+}
+
+const { title, description = "A static Astro site served from a Celeste device." } = Astro.props;
+const links = [
+  ["/", "Home"],
+  ["/gallery/", "Gallery"],
+  ["/notes/", "Field notes"],
+  ["/downloads/", "Downloads"],
+  ["/bench/", "Benchmark"],
+];
+const current = Astro.url.pathname;
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content={description} />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <title>{title} · Celeste field station</title>
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="brand" href="/">Celeste field station</a>
+      <nav>
+        {links.map(([href, label]) => (
+          <a href={href} aria-current={current === href ? "page" : undefined}>{label}</a>
+        ))}
+      </nav>
+      <button class="theme" type="button" aria-label="Switch color theme">◐</button>
+    </header>
+    <main>
+      <slot />
+    </main>
+    <footer class="site-footer">
+      <p>Served by <code>serve.mjs</code> from <span data-served-from>the device</span>, page loaded in <span data-load-time>…</span>.</p>
+    </footer>
+    <script>
+      import "../scripts/site.ts";
+    </script>
+  </body>
+</html>

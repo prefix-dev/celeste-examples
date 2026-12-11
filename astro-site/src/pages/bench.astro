@@ -1,0 +1,36 @@
+---
+import Base from "../layouts/Base.astro";
+---
+
+<Base title="Benchmark" description="Measures page loads and throughput from this browser.">
+  <h1>Benchmark</h1>
+  <p class="lede">
+    Loads every page of the site with the stylesheets, scripts and images it references, six requests at a time as a
+    browser does, then downloads each large file. Nothing is cached, so each run crosses the forward again.
+  </p>
+  <p><button class="run" type="button">Run</button></p>
+  <p class="log" aria-live="polite"></p>
+
+  <h2>Pages and assets</h2>
+  <table data-pages>
+    <thead>
+      <tr>
+        <th>Run</th><th class="number">Requests</th><th class="number">Bytes</th><th class="number">Total</th>
+        <th class="number">Median first byte</th><th class="number">p95 first byte</th><th class="number">Rate</th>
+      </tr>
+    </thead>
+    <tbody></tbody>
+  </table>
+
+  <h2>Downloads</h2>
+  <table data-downloads>
+    <thead>
+      <tr><th>File</th><th class="number">First byte</th><th class="number">Total</th><th class="number">Rate</th><th>Digest</th></tr>
+    </thead>
+    <tbody></tbody>
+  </table>
+
+  <script>
+    import "../scripts/bench.ts";
+  </script>
+</Base>

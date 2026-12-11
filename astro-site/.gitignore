@@ -1,0 +1,7 @@
+.pixi/
+node_modules/
+.astro/
+dist/
+# Written by `pixi run assets`.
+src/assets/gallery/
+public/files/

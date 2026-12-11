@@ -1,0 +1,31 @@
+---
+import { Image } from "astro:assets";
+import Base from "../layouts/Base.astro";
+
+const images = Object.entries(
+  import.meta.glob<{ default: ImageMetadata }>("../assets/gallery/*.png", { eager: true }),
+).sort(([a], [b]) => a.localeCompare(b));
+---
+
+<Base title="Gallery" description="Twelve generated landscapes in responsive sizes.">
+  <h1>Gallery</h1>
+  <p class="lede">Each image comes in three WebP widths; the browser picks one for the screen it is on.</p>
+  <ul class="gallery">
+    {
+      images.map(([path, image], index) => (
+        <li>
+          <figure>
+            <Image
+              src={image.default}
+              alt={`Generated landscape ${index + 1}`}
+              widths={[400, 800, 1600]}
+              sizes="(min-width: 72rem) 22rem, (min-width: 40rem) 45vw, 100vw"
+              loading={index < 6 ? "eager" : "lazy"}
+            />
+            <figcaption>{path.split("/").pop()}</figcaption>
+          </figure>
+        </li>
+      ))
+    }
+  </ul>
+</Base>
