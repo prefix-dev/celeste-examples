@@ -29,7 +29,7 @@ Mojo and its GPU support come from Modular's conda channel as `max-core`, which 
 From this directory:
 
 ```sh
-celeste run --node <device>
+celeste run --device <device>
 ```
 
 On a macOS device, add `--isolation best-effort`. The first run sends the device the Mojo toolchain,
