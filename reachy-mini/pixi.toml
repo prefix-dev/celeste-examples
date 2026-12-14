@@ -1,7 +1,9 @@
 [workspace]
 name = "reachy-mini"
 # The models are conda packages built from models/recipe.yaml and uploaded to proto-model-forge.
-channels = ["conda-forge", "https://prefix.dev/proto-model-forge"]
+# For testing Qwen4: llama.cpp 13171 comes from ruben-arts. The Qwen4 model itself is downloaded from
+# Hugging Face on the first run (see llm.py): it is too big for proto-model-forge's 20 GiB limit.
+channels = ["conda-forge", "https://prefix.dev/proto-model-forge", "https://prefix.dev/ruben-arts"]
 # An NVIDIA Jetson Thor runs llama.cpp on its GPU (CUDA 13). A linux-64 computer runs the CPU build,
 # enough to try the app with a simulated robot.
 platforms = [{ platform = "linux-aarch64", cuda = { driver = "13" } }, "linux-64"]
@@ -19,7 +21,8 @@ requests = "*"
 "llama.cpp-model-soprano-1.1-80m" = "*"
 
 [target.linux-aarch64.dependencies]
-"llama.cpp" = { version = "*", build = "cuda13*" }
+# 13171 is the first llama.cpp that runs Qwen4; conda-forge does not have it yet.
+"llama.cpp" = { version = "==13171", build = "cuda13*", channel = "https://prefix.dev/ruben-arts" }
 
 [target.linux-64.dependencies]
 "llama.cpp" = { version = "*", build = "cpu*" }
@@ -35,6 +38,9 @@ rattler-build = "*"
 
 [feature.models.tasks]
 build-models = "rattler-build build --recipe models/recipe.yaml --output-dir output"
+# Qwen4 has its own recipe: its weights come in shards. GGUF weights hardly compress, so a low
+# compression level keeps packaging its 34 GB quick.
+build-qwen4 = "rattler-build build --recipe models/qwen4/recipe.yaml --output-dir output --package-format conda:1"
 upload-models = "rattler-build upload prefix --channel proto-model-forge output/noarch/*.conda"
 
 [environments]

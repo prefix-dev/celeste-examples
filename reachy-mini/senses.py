@@ -23,20 +23,26 @@ def sound_card() -> int | None:
 
 
 class Ears:
-    """Listens all the time and hands over one utterance at a time, as a WAV recording. It ignores
+    """Listens while `on` is set and hands over one utterance at a time, as a WAV recording. It ignores
     what it hears while `busy` is set, so Reachy does not answer its own voice."""
 
-    def __init__(self, card: int, busy: threading.Event):
+    def __init__(self, card: int, busy: threading.Event, on: threading.Event):
         self.card = card
         self.busy = busy
+        self.on = on
 
-    def utterance(self) -> bytes:
+    def utterance(self) -> bytes | None:
+        """The next thing someone says, or None as soon as the microphone is switched off. The
+        microphone is only open while this runs, so switched off it records nothing."""
+        self.on.wait()
         with sounddevice.InputStream(device=self.card, samplerate=RATE, channels=2, dtype="float32") as stream:
             # The first second tells how loud the room is; speech is clearly louder than that.
             quiet = np.mean([loudness(stream.read(BLOCK)[0]) for _ in range(10)])
             threshold = max(3 * quiet, 0.01)
             speech, silent = [], 0
             while True:
+                if not self.on.is_set():
+                    return None  # Closes the microphone, dropping half an utterance.
                 block = stream.read(BLOCK)[0].mean(axis=1)
                 if self.busy.is_set():
                     speech, silent = [], 0
@@ -58,12 +64,13 @@ class Mouth:
     def __init__(self, card: int):
         self.card = card
 
-    def say(self, wav: bytes) -> float:
-        """Starts playing a WAV recording and returns how many seconds it lasts."""
+    def say(self, wav: bytes, volume: float = 1.0) -> float:
+        """Starts playing a WAV recording at `volume` (0 is silent, 1 is as loud as recorded) and
+        returns how many seconds it lasts."""
         samples, rate = from_wav(wav)
         # Resample to the sound card's rate, and play the same sound on both channels.
         times = np.arange(0, len(samples) / rate, 1 / RATE)
-        samples = np.interp(times, np.arange(len(samples)) / rate, samples).astype("float32")
+        samples = volume * np.interp(times, np.arange(len(samples)) / rate, samples).astype("float32")
         sounddevice.play(np.column_stack([samples, samples]), RATE, device=self.card)
         return len(samples) / RATE
 

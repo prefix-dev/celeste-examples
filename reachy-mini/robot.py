@@ -4,6 +4,7 @@ Pollen Robotics' daemon drives the motors over the robot's USB serial port and s
 127.0.0.1:8000. Each move here is a short list of poses the SDK interpolates between.
 """
 
+import random
 import subprocess
 import time
 
@@ -21,10 +22,15 @@ def start_daemon(sim: bool) -> subprocess.Popen:
     return subprocess.Popen(command)
 
 
-def pose(pitch=0, yaw=0, roll=0, z=0, antennas=(0, 0), body=0, seconds=0.4):
+# Where the antennas rest, in degrees. At 0 they stand straight up, and an antenna held at top dead
+# center strains its servo, so they rest tilted a little outward, the way they droop when Reachy is sad.
+ANTENNAS_AT_REST = (-10, 10)
+
+
+def pose(pitch=0, yaw=0, roll=0, z=0, antennas=ANTENNAS_AT_REST, body=0, seconds=0.4):
     """One key pose: head angles in degrees (positive pitch looks down, positive yaw looks left),
     head height in mm, antenna angles in degrees, body rotation in degrees, and how long it takes
-    to get there."""
+    to get there. Moves may swing the antennas through 0, but no pose should stop there."""
     return dict(pitch=pitch, yaw=yaw, roll=roll, z=z, antennas=antennas, body=body, seconds=seconds)
 
 
@@ -57,6 +63,8 @@ class Robot:
                 time.sleep(1)
         else:
             raise RuntimeError("the Reachy Mini daemon did not start; is the robot plugged in?")
+        # The daemon wakes the robot with its antennas straight up; take them off top dead center.
+        self.go(pose(seconds=1.0))
 
     def close(self) -> None:
         # Closing the SDK explicitly; left to garbage collection it hangs at interpreter exit.
@@ -69,6 +77,11 @@ class Robot:
             body_yaw=np.deg2rad(key["body"]),
             duration=key["seconds"],
         )
+
+    def glance(self) -> None:
+        """A small, slow look in a random direction, for while Reachy waits."""
+        self.go(pose(pitch=random.uniform(-8, 8), yaw=random.uniform(-15, 15), roll=random.uniform(-5, 5),
+                     seconds=random.uniform(1.5, 2.5)))
 
     def act(self, moves: list[str], seconds: float) -> None:
         """Plays the moves one after another while Reachy speaks for `seconds`, wiggles the
