@@ -1,0 +1,38 @@
+# Repackages a GGUF model and its multimodal projector from Hugging Face as a conda package, so a
+# device gets it like any other dependency: locked, versioned, cached, and fetched only when it
+# changes. variants.yaml lists the models; each one becomes a package named
+# llama.cpp-model-<model> that puts both files in $PREFIX/share/llama.cpp/models.
+context:
+  name: llama.cpp-model-${{ model }}
+
+package:
+  name: ${{ name }}
+  version: ${{ version }}
+
+source:
+  - url: https://huggingface.co/${{ repo }}/resolve/${{ revision }}/${{ weights }}
+    sha256: ${{ weights_sha256 }}
+    file_name: ${{ weights }}
+  - url: https://huggingface.co/${{ repo }}/resolve/${{ revision }}/${{ mmproj }}
+    sha256: ${{ mmproj_sha256 }}
+    file_name: ${{ mmproj }}
+
+build:
+  noarch: generic
+  # Raise when the package changes but the model does not.
+  number: 0
+  script:
+    - mkdir -p $PREFIX/share/llama.cpp/models
+    - mv ${{ weights }} ${{ mmproj }} $PREFIX/share/llama.cpp/models/
+
+tests:
+  - package_contents:
+      files:
+        exists:
+          - share/llama.cpp/models/${{ weights }}
+          - share/llama.cpp/models/${{ mmproj }}
+
+about:
+  homepage: https://huggingface.co/${{ repo }}
+  license: ${{ license }}
+  summary: ${{ summary }}
