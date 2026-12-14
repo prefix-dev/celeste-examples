@@ -22,7 +22,7 @@ include = ["colors.py"]
 From this directory:
 
 ```sh
-celeste run --node <device>
+celeste run --device <device>
 ```
 
 On a macOS or Windows device, add `--isolation best-effort`. The device downloads the packages for

@@ -39,7 +39,7 @@ stream = { port = 9876, protocol = "http" }
 In one terminal, from this directory, start the demo on the device:
 
 ```sh
-celeste run --node <device>
+celeste run --device <device>
 ```
 
 In a second terminal, from this directory, open the viewer, which connects to the forwarded port

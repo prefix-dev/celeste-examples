@@ -23,7 +23,7 @@ of `127.0.0.1:7447`.
 In a first terminal, from this directory, start the robot on a device:
 
 ```sh
-celeste run --node <device>
+celeste run --device <device>
 ```
 
 On a macOS or Windows device, add `--isolation best-effort`.
@@ -31,7 +31,7 @@ On a macOS or Windows device, add `--isolation best-effort`.
 In a second terminal, forward the router's port to this computer:
 
 ```sh
-celeste apps --node <device> port-forward --app ros-robot zenoh
+celeste app port-forward --app ros-robot zenoh --device <device>
 ```
 
 In a third terminal, open RViz2:

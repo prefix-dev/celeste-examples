@@ -26,7 +26,7 @@ Then run an example:
 ```sh
 git clone https://github.com/prefix-dev/celeste-examples
 cd celeste-examples/python-colors
-celeste run --node <device>
+celeste run --device <device>
 ```
 
 On a macOS or Windows device, add `--isolation best-effort`.

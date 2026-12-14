@@ -19,7 +19,7 @@ package conda-forge ships the viewer in, at the version the rover logs with.
 In one terminal, from this directory, start the rover on a device:
 
 ```sh
-celeste run --node <device>
+celeste run --device <device>
 ```
 
 On a macOS or Windows device, add `--isolation best-effort`.
