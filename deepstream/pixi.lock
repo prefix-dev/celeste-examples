@@ -217,7 +217,7 @@ environments:
       - conda: https://prefix.dev/conda-forge/noarch/python_abi-3.13-9_cp313.conda
       - conda: https://prefix.dev/conda-forge/noarch/typing_extensions-4.16.0-pyhcf101f3_0.conda
       - conda: https://prefix.dev/conda-forge/noarch/tzdata-2026e-h5d301ff_0.conda
-      - conda: https://prefix.dev/prefix-dev/nvidia/linux-aarch64/deepstream-core-9.2.0-experimental_2.conda
+      - conda: https://prefix.dev/prefix-dev/nvidia/linux-aarch64/deepstream-core-9.2.0-experimental_3.conda
       - conda: https://prefix.dev/prefix-dev/nvidia/linux-aarch64/jetson-gstreamer-39.2.1-jetson_experimental_2.conda
       - conda: https://prefix.dev/prefix-dev/nvidia/linux-aarch64/jetson-l4t-multimedia-39.2.1-jetson_experimental_0.conda
       - conda: https://prefix.dev/prefix-dev/nvidia/linux-aarch64/jetson-tensorrt-10.16.2.10-jetson_experimental_1.conda
@@ -3175,9 +3175,9 @@ packages:
   run_exports: {}
   size: 119208
   timestamp: 1792758382821
-- conda: https://prefix.dev/prefix-dev/nvidia/linux-aarch64/deepstream-core-9.2.0-experimental_2.conda
-  sha256: dcf13eb28ebfcd02a1527494cd50d347355e53f7155702aa4214dce5a4ff71a5
-  md5: 05a434fc7c271a1f346d22d0ef1785c5
+- conda: https://prefix.dev/prefix-dev/nvidia/linux-aarch64/deepstream-core-9.2.0-experimental_3.conda
+  sha256: f5471648e139c4b0a4de5fb6b3ad0a8c5cb91bc4fa752fc19be23b894671c479
+  md5: 8559ed605e047d577e03a1f0c0eb158d
   depends:
   - __linux
   - __glibc >=2.39
@@ -3204,8 +3204,8 @@ packages:
   - pango
   license: LicenseRef-NVIDIA-DeepStream-SDK
   run_exports: {}
-  size: 3397979
-  timestamp: 1793823266221
+  size: 3413068
+  timestamp: 1797336249954
 - conda: https://prefix.dev/prefix-dev/nvidia/linux-aarch64/jetson-gstreamer-39.2.1-jetson_experimental_2.conda
   sha256: bbdd9e69e05269c9a4619e9c85ed6872a1926ab884cb55fb426dbf6d1ef0c6d2
   md5: 76c049f8f5da53e97330e3e5c3e91a49
