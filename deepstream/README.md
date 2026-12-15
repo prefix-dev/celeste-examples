@@ -21,6 +21,12 @@ The server listens on the device's loopback interface. Press Ctrl-C in the
 terminal to stop capture and release the camera. Closing the browser alone
 leaves capture running.
 
+A headless Orin Nano can print `No EGL Display` and
+`nvbufsurftransform: Could not get EGL display connection` at startup.
+This pipeline uses CUDA for frame copies. If you see `Streaming at` and
+the preview updates, no display is needed. Repeated `Failed in mem copy`
+messages or a frozen preview indicate a separate problem.
+
 To check the stream without a browser, run `python3 check_stream.py` from
 this directory in another terminal. It checks 61 frames for JPEG boundaries
 and changes, reports the received frame rate and saves nothing to disk.
