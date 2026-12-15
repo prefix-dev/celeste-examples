@@ -8,6 +8,11 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import Condition, Thread
 
+ICON = b"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+<rect width="32" height="32" rx="7" fill="#101413"/>
+<path fill="#b7fa74" d="M4 10h6l2-3h8l2 3h6v15H4z"/>
+<circle cx="16" cy="17" r="5" fill="#101413"/>
+</svg>"""
 EFFECTS = ["Original", "Neon", "Thermal", "Kaleidoscope", "Pixelate"]
 DEFAULTS = {"effect": "Original", "strength": 100, "zoom": 1, "mirror": False}
 
@@ -115,6 +120,8 @@ class Preview(BaseHTTPRequestHandler):
         self.reply("application/json", b"{}")
 
     def do_GET(self):
+        if self.path == "/favicon.ico":
+            return self.reply("image/svg+xml", ICON)
         if self.path == "/":
             return self.reply(
                 "text/html; charset=utf-8", Path("index.html").read_bytes()

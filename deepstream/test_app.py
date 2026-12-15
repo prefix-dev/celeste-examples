@@ -1,8 +1,11 @@
 import unittest
+from http.server import ThreadingHTTPServer
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from threading import Thread
+from urllib.request import urlopen
 
-from app import DEFAULTS, find_camera, validate
+from app import DEFAULTS, Preview, find_camera, validate
 
 
 class CameraTest(unittest.TestCase):
@@ -50,3 +53,16 @@ class SettingsTest(unittest.TestCase):
         ]:
             with self.subTest(bad=bad), self.assertRaises(ValueError):
                 validate(DEFAULTS | bad)
+
+
+class PreviewTest(unittest.TestCase):
+    def test_browser_can_load_camera_icon(self):
+        with ThreadingHTTPServer(("127.0.0.1", 0), Preview) as server:
+            thread = Thread(target=server.handle_request, daemon=True)
+            thread.start()
+            with urlopen(
+                f"http://127.0.0.1:{server.server_port}/favicon.ico", timeout=3
+            ) as response:
+                self.assertEqual(response.headers.get_content_type(), "image/svg+xml")
+                self.assertIn(b"<svg", response.read())
+            thread.join(timeout=3)
