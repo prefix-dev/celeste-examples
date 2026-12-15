@@ -62,13 +62,33 @@ def make_renderer():
 
 
 def find_camera(root=Path("/sys/class/video4linux")):
-    for node in sorted(root.glob("video*")):
-        if (
-            "Reachy Mini" in (node / "name").read_text()
-            and (node / "index").read_text().strip() == "0"
-        ):
+    nodes = root.glob("video[0-9]*")
+    for node in sorted(nodes, key=lambda path: int(path.name[5:])):
+        if (node / "index").read_text().strip() == "0":
             return f"/dev/{node.name}"
-    raise RuntimeError("No Reachy Mini camera found. Check the USB connection.")
+    raise RuntimeError("No camera found. Check the USB connection.")
+
+
+def camera_input(gst, device):
+    source = gst.ElementFactory.make("v4l2src")
+    source.props.device = device
+    try:
+        if source.set_state(gst.State.READY) == gst.StateChangeReturn.FAILURE:
+            raise RuntimeError(f"Cannot open {device}. Check camera access.")
+        modes = source.get_static_pad("src").query_caps(None)
+    finally:
+        source.set_state(gst.State.NULL)
+
+    # Prefer smooth preview modes up to 1080p. Some webcams only offer lower rates.
+    for limits in (",width=[1,1920],height=[1,1080],framerate=[30/1,60/1]", ""):
+        for media, decoder in (
+            ("image/jpeg", "jpegdec"),
+            ("video/x-raw", "videoconvert"),
+        ):
+            caps = media + limits
+            if modes.can_intersect(gst.Caps.from_string(caps)):
+                return f"v4l2src device={device} ! {caps} ! {decoder}"
+    raise RuntimeError(f"{device} does not advertise MJPEG or raw video")
 
 
 class Preview(BaseHTTPRequestHandler):
@@ -141,11 +161,13 @@ def main():
     Gst.init(None)
     device = find_camera()
     render = make_renderer()
-    print(f"Opening Reachy Mini on {device}")
+    print(f"Opening camera on {device}")
+    # Orin's default surface copies require EGL even on a headless device.
+    converter = "nvvideoconvert compute-hw=GPU copy-hw=GPU nvbuf-memory-type=nvbuf-mem-cuda-device"
     pipeline = Gst.parse_launch(
-        f"v4l2src device={device} ! image/jpeg,width=1920,height=1080 ! jpegdec ! "
-        "nvvideoconvert ! video/x-raw(memory:NVMM),format=NV12,width=640,height=360 ! "
-        "nvvideoconvert ! video/x-raw,format=RGBA ! "
+        f"{camera_input(Gst, device)} ! aspectratiocrop aspect-ratio=16/9 ! "
+        f"{converter} ! video/x-raw(memory:NVMM),format=NV12,width=640,height=360 ! "
+        f"{converter} ! video/x-raw,format=RGBA ! "
         "appsink name=preview max-buffers=1 drop=true sync=false"
     )
     sink = pipeline.get_by_name("preview")

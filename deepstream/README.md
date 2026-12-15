@@ -1,17 +1,16 @@
-# Reachy Mini camera with NVIDIA DeepStream
+# USB camera with NVIDIA DeepStream
 
-Plug the Reachy Mini into the Jetson over USB. This example opens its camera and
-streams a live 640 × 360 MJPEG preview to your browser through Celeste. It uses
-only the camera and leaves the motors and microphone alone.
+Plug a USB camera into the Jetson. The example opens the first camera in
+numeric device order and streams a 640 × 360 MJPEG preview through Celeste.
 
-## Run on Thor
+## Run on Jetson
 
-Tested on Jetson AGX Thor running prefix-os with L4T R39.2.1 and CUDA 13.2.
+Use a Jetson AGX Thor or Orin Nano running prefix-os with L4T R39.2.1 and CUDA 13.2.
 The computer running Celeste needs read access to the private
 [DeepStream packages](https://prefix.dev/channels/@prefix-dev/nvidia/packages/deepstream-core).
 If needed, sign in with `pixi auth login prefix.dev --oauth --oauth-scope channel:read`.
 
-From this directory, run the following command, replacing `thor` with your device name.
+From this directory, run the following command, replacing `thor` with your device name (for example, `jetson-orin-nano`).
 
 ```sh
 celeste run --device thor
@@ -47,14 +46,15 @@ curl -H 'Content-Type: application/json' \
 
 ## Pipeline
 
-1. The app looks for a Reachy Mini in Linux's video devices and picks index 0
-   to skip the metadata node. If the camera is busy, stop any other app using it.
-2. GStreamer's `v4l2src` captures 1920 × 1080 MJPEG at 60 fps on the tested
-   camera. `jpegdec` decodes on the CPU because [Thor's V4L2 decoder lacks
+1. The app selects the lowest numbered `/dev/videoN` with index 0 to skip
+   metadata nodes. If the camera is busy, stop any other app using it.
+2. GStreamer's `v4l2src` negotiates MJPEG or raw video, preferring 30–60 fps
+   up to 1080p. The app center-crops to 16:9 before scaling. For MJPEG,
+   `jpegdec` decodes on the CPU because [Thor's V4L2 decoder lacks
    MJPEG support](https://docs.nvidia.com/metropolis/deepstream/9.1/text/DS_plugin_gst-nvvideo4linux2.html).
 3. DeepStream 9.2's `nvvideoconvert` scales to 640 × 360 NV12 in NVIDIA memory
    (NVMM). A second conversion returns RGBA in system memory.
-4. CuPy uploads the frame and runs [the CUDA kernel](effects.cu) on Thor.
+4. CuPy uploads the frame and runs [the CUDA kernel](effects.cu) on the Jetson.
    It compiles on first use with NVRTC. The result comes back to the CPU for
    JPEG encoding with Pillow. This keeps the example simple at the cost of
    extra copies.

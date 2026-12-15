@@ -2,7 +2,7 @@
 name = "deepstream"
 channels = ["https://prefix.dev/prefix-dev/nvidia", "conda-forge"]
 platforms = [
-    { subdir = "linux-aarch64", glibc = "2.39", cuda = { driver = "13.2", arch = "11.0" } },
+    { subdir = "linux-aarch64", glibc = "2.39", cuda = { driver = "13.2", arch = "8.7" } },
 ]
 
 [dependencies]
