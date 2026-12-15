@@ -5,7 +5,7 @@ from tempfile import TemporaryDirectory
 from threading import Thread
 from urllib.request import urlopen
 
-from app import DEFAULTS, Preview, find_camera, validate
+from app import DEFAULTS, EFFECTS, SEGMENTATION, Preview, find_camera, validate
 
 
 class CameraTest(unittest.TestCase):
@@ -40,6 +40,15 @@ class SettingsTest(unittest.TestCase):
     def test_accepts_full_strength_and_zoom(self):
         settings = {"effect": "Neon", "strength": 100, "zoom": 3, "mirror": True}
         self.assertEqual(validate(settings), settings)
+
+    def test_segmentation_requires_a_loaded_model(self):
+        for effect in SEGMENTATION:
+            with self.subTest(effect=effect), self.assertRaises(ValueError):
+                validate(DEFAULTS | {"effect": effect}, EFFECTS)
+
+    def test_segmentation_accepts_zero_opacity(self):
+        settings = DEFAULTS | {"effect": "People", "strength": 0}
+        self.assertEqual(validate(settings, EFFECTS + SEGMENTATION), settings)
 
     def test_rejects_bad_controls(self):
         for bad in [

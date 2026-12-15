@@ -27,7 +27,7 @@
   <div><img src="/stream" alt="Jetson camera preview"><p>640 × 360 · Changes apply to everyone watching this camera.</p></div>
   <section aria-label="Camera effects">
     <div id="modes"></div>
-    <label for="strength">Effect strength <output id="amount"></output></label>
+    <label for="strength"><span id="label">Effect strength</span> <output id="amount"></output></label>
     <input type="range" id="strength" min="0" max="100">
     <label for="zoom">Zoom <output id="scale"></output></label>
     <input type="range" id="zoom" min="1" max="3" step=".1">
@@ -60,13 +60,19 @@ try {
   function show() {
     for (const button of el('modes').children)
       button.setAttribute('aria-pressed', button.textContent === settings.effect);
-    el('strength').disabled = settings.effect === 'Original';
+    el('strength').disabled = ['Original','Mask'].includes(settings.effect);
+    el('label').textContent = settings.effect === 'People' ? 'Overlay opacity' : 'Effect strength';
     el('strength').value = settings.strength;
-    el('amount').value = settings.strength + '%';
+    el('amount').value = el('strength').disabled ? '' : settings.strength + '%';
     el('zoom').value = settings.zoom;
     el('scale').value = settings.zoom.toFixed(1) + '×';
     el('mirror').checked = settings.mirror;
-    el('note').textContent = settings.effect === 'Thermal' ? 'Colors show brightness, not temperature.' : '';
+    const hints = {
+      People: 'PP-HumanSeg highlights people. Step into view to try it.',
+      Mask: 'The two colors show people and background. Everyone shares one mask.',
+      Thermal: 'Colors show brightness, not temperature.'
+    };
+    el('note').textContent = hints[settings.effect] || '';
   }
   function update(change) { Object.assign(settings, change); show(); save(settings); }
   for (const effect of effects) {

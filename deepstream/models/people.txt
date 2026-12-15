@@ -1,0 +1,13 @@
+[property]
+gpu-id=0
+gie-unique-id=1
+batch-size=1
+network-type=2
+num-detected-classes=2
+network-mode=2
+onnx-file=people.onnx
+model-color-format=0
+net-scale-factor=0.007843137254902
+offsets=127.5;127.5;127.5
+segmentation-threshold=0.0
+segmentation-output-order=0

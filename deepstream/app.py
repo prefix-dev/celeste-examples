@@ -14,14 +14,15 @@ ICON = b"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
 <circle cx="16" cy="17" r="5" fill="#101413"/>
 </svg>"""
 EFFECTS = ["Original", "Neon", "Thermal", "Kaleidoscope", "Pixelate"]
+SEGMENTATION = ["People", "Mask"]
 DEFAULTS = {"effect": "Original", "strength": 100, "zoom": 1, "mirror": False}
 
 
-def validate(settings):
+def validate(settings, effects=EFFECTS):
     if (
         not isinstance(settings, dict)
         or settings.keys() != DEFAULTS.keys()
-        or settings["effect"] not in EFFECTS
+        or settings["effect"] not in effects
         or type(settings["strength"]) is not int
         or not 0 <= settings["strength"] <= 100
         or type(settings["zoom"]) not in (int, float)
@@ -53,7 +54,11 @@ def make_renderer():
                 dst,
                 np.int32(width),
                 np.int32(height),
-                np.int32(EFFECTS.index(settings["effect"])),
+                np.int32(
+                    0
+                    if settings["effect"] in SEGMENTATION
+                    else EFFECTS.index(settings["effect"])
+                ),
                 np.float32(settings["strength"] / 100),
                 np.float32(settings["zoom"]),
                 np.int32(settings["mirror"]),
@@ -114,7 +119,9 @@ class Preview(BaseHTTPRequestHandler):
             size = int(self.headers.get("Content-Length", "0"))
             if not 0 < size <= 512:
                 raise ValueError
-            self.server.settings = validate(json.loads(self.rfile.read(size)))
+            self.server.settings = validate(
+                json.loads(self.rfile.read(size)), self.server.effects
+            )
         except ValueError:
             return self.send_error(400, "Invalid camera settings")
         self.reply("application/json", b"{}")
@@ -129,7 +136,7 @@ class Preview(BaseHTTPRequestHandler):
         if self.path == "/settings":
             state = {
                 "settings": self.server.settings,
-                "effects": EFFECTS,
+                "effects": self.server.effects,
                 "defaults": DEFAULTS,
             }
             return self.reply("application/json", json.dumps(state).encode())
@@ -145,7 +152,8 @@ class Preview(BaseHTTPRequestHandler):
             while True:
                 with self.server.ready:
                     if not self.server.ready.wait_for(
-                        lambda last=previous: self.server.frame is not last, 10
+                        lambda last=previous: self.server.frame is not last,
+                        300 if previous is None else 10,
                     ):
                         return
                     previous = self.server.frame
@@ -155,6 +163,32 @@ class Preview(BaseHTTPRequestHandler):
                 self.wfile.write(b"\r\n")
         except (BrokenPipeError, ConnectionResetError):
             return  # The viewer closed the stream.
+
+
+def camera_pipeline(source, segmentation):
+    # Orin's default surface copies require EGL even on a headless device.
+    converter = "nvvideoconvert compute-hw=GPU copy-hw=GPU nvbuf-memory-type=nvbuf-mem-cuda-device"
+    capture = (
+        f"{source} ! aspectratiocrop aspect-ratio=16/9 ! "
+        f"{converter} ! video/x-raw(memory:NVMM),format=NV12,width=640,height=360 ! "
+    )
+    output = (
+        f"{converter} ! video/x-raw,format=RGBA,width=640,height=360 ! "
+        "appsink max-buffers=1 drop=true sync=false name="
+    )
+    if not segmentation:
+        return capture + output + "preview"
+
+    # Keep the original frames independent of the model's 192 x 192 mask.
+    return (
+        capture + "tee name=frames ! queue ! " + output + "preview "
+        "frames. ! queue leaky=downstream max-size-buffers=1 ! mux.sink_0 "
+        "nvstreammux name=mux width=640 height=360 live-source=true batch-size=1 nvbuf-memory-type=2 ! "
+        "nvinfer config-file-path=models/people.txt ! "
+        "nvsegvisual name=visual width=192 height=192 batch-size=1 original-background=true alpha=0.65 ! "
+        + output
+        + "segmented"
+    )
 
 
 def main():
@@ -169,34 +203,46 @@ def main():
     device = find_camera()
     render = make_renderer()
     print(f"Opening camera on {device}")
-    # Orin's default surface copies require EGL even on a headless device.
-    converter = "nvvideoconvert compute-hw=GPU copy-hw=GPU nvbuf-memory-type=nvbuf-mem-cuda-device"
+    segmentation = Path("models/people.onnx").is_file()
     pipeline = Gst.parse_launch(
-        f"{camera_input(Gst, device)} ! aspectratiocrop aspect-ratio=16/9 ! "
-        f"{converter} ! video/x-raw(memory:NVMM),format=NV12,width=640,height=360 ! "
-        f"{converter} ! video/x-raw,format=RGBA ! "
-        "appsink name=preview max-buffers=1 drop=true sync=false"
+        camera_pipeline(camera_input(Gst, device), segmentation)
     )
     sink = pipeline.get_by_name("preview")
+    visual = pipeline.get_by_name("visual")
+    segmented = pipeline.get_by_name("segmented")
     with ThreadingHTTPServer(("127.0.0.1", 8080), Preview) as server:
         server.ready = Condition()
         server.frame = None
+        server.effects = EFFECTS
         server.settings = DEFAULTS
+        if segmentation:
+            print(
+                "Building the PP-HumanSeg TensorRT engine. This can take several minutes."
+            )
+            server.effects = EFFECTS + SEGMENTATION
+            server.settings = DEFAULTS | {"effect": "People", "strength": 65}
         Thread(target=server.serve_forever, daemon=True).start()
         try:
             pipeline.set_state(Gst.State.PLAYING)
             while True:
-                sample = sink.emit("try-pull-sample", 10 * Gst.SECOND)
+                settings = server.settings
+                use_mask = settings["effect"] in SEGMENTATION
+                if use_mask:
+                    visual.props.original_background = settings["effect"] == "People"
+                    visual.props.alpha = settings["strength"] / 100
+                output = segmented if use_mask else sink
+                timeout = 300 if segmentation and server.frame is None else 10
+                sample = output.emit("try-pull-sample", timeout * Gst.SECOND)
                 if sample is None:
                     error = pipeline.get_bus().pop_filtered(Gst.MessageType.ERROR)
                     if error:
                         message, debug = error.parse_error()
                         raise RuntimeError(f"{message.message}\n{debug}")
-                    raise RuntimeError("No camera frame received within 10 seconds")
+                    raise RuntimeError(
+                        f"No camera frame received within {timeout} seconds"
+                    )
                 buffer = sample.get_buffer()
-                frame = render(
-                    buffer.extract_dup(0, buffer.get_size()), server.settings
-                )
+                frame = render(buffer.extract_dup(0, buffer.get_size()), settings)
                 if server.frame is None:
                     print("Streaming at http://127.0.0.1:8080")
                 with server.ready:

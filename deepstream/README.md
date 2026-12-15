@@ -27,10 +27,42 @@ This pipeline uses CUDA for frame copies. If you see `Streaming at` and
 the preview updates, no display is needed. Repeated `Failed in mem copy`
 messages or a frozen preview indicate a separate problem.
 
-To check the stream without a browser, run `python3 check_stream.py` from
+With **Original** selected, run `python3 check_stream.py` from
 this directory in another terminal. It checks 61 frames for JPEG boundaries
 and changes, reports the received frame rate and saves nothing to disk.
-Run `python3 -m unittest` for the camera selection tests without a device.
+Run `python3 -m unittest` for the local tests without a device.
+
+## Segment people on Thor
+
+Stop any running preview, then run these commands from this directory on
+your computer. The first command downloads the 6 MB
+[PP-HumanSeg model from OpenCV Zoo](https://github.com/opencv/opencv_zoo/tree/48b10fa505aeb51fbd127fc60a5c660040e823b7/models/human_segmentation_pphumanseg)
+and verifies its SHA-256. Celeste sends the model to the Jetson with the app.
+
+```sh
+python3 fetch_model.py
+celeste run --device thor
+```
+
+Wait for `Streaming at` before opening [the preview](http://127.0.0.1:8080/).
+TensorRT builds an FP16 engine on the device at startup. Allow a few minutes
+each run because Celeste discards the working directory on exit.
+
+- **People** starts with a 65% overlay. Step into view and adjust **Overlay
+  opacity** to compare the highlighted area with the camera image.
+- **Mask** shows people in dark red against a teal background.
+  Multiple people share one class. An empty scene can give a solid color.
+- **Original** shows the full-resolution preview without the overlay.
+  Inference keeps running so you can switch back immediately.
+
+To skip model loading and inference on the next run, move `models/people.onnx`
+out of this directory. The regular effects work without it.
+
+The segmentation branch batches one frame at a time with `nvstreammux`.
+[`nvinfer`](models/people.txt) normalizes RGB values to [−1, 1] and classifies
+each pixel in a 192 × 192 image. [`nvsegvisual`](https://docs.nvidia.com/deepstream/text/DS_plugin_gst-nvsegvisual)
+renders the overlay or mask at that resolution before scaling back to 640 × 360.
+Fine edges may look soft. The original preview bypasses this branch.
 
 ## Try the effects
 
@@ -65,17 +97,6 @@ curl -H 'Content-Type: application/json' \
    JPEG encoding with Pillow. This keeps the example simple at the cost of
    extra copies.
 5. The HTTP server keeps only the latest JPEG so slow viewers skip frames.
-
-## Segmentation
-
-The effects above use pixel values and geometry. To separate a person from
-the background, add a trained segmentation model and its preprocessing and
-output configuration. DeepStream's `nvstreammux` and `nvinfer` can run this
-stage before the RGBA conversion. On the tested Thor, both plugins loaded,
-but GStreamer could not find [`nvsegvisual`](https://docs.nvidia.com/deepstream/text/DS_plugin_gst-nvsegvisual).
-A custom compositor could use the model's mask to blur or replace the background.
-This example does not include a model or mask compositor.
-
 
 The manifest pins the experimental DeepStream build. Its Jetson dependencies
 target R39.2.1. Older Thor images may need a different package set.

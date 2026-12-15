@@ -7,7 +7,7 @@ platforms = [
 
 [dependencies]
 python = "3.13.*"
-deepstream-core = { version = "==9.2.0", build = "experimental_2" }
+deepstream-core = { version = "==9.2.0", build = "experimental_3" }
 gst-python = "1.26.*"
 cupy-core = "*"
 cuda-nvrtc = "13.2.*"
@@ -22,7 +22,9 @@ environment = "default"
 entrypoint = ["python", "-u", "app.py"]
 
 [tool.celeste.files]
-include = ["app.py", "effects.cu", "index.html"]
+respect-gitignore = false
+include = ["app.py", "effects.cu", "index.html", "models/people.*"]
+exclude = ["models/*.engine"]
 
 [tool.celeste.ports]
 camera = { port = 8080, protocol = "http" }

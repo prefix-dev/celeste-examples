@@ -1,2 +1,4 @@
 .pixi/
 __pycache__/
+models/*.onnx
+*.engine
