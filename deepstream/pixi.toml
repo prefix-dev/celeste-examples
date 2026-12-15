@@ -9,6 +9,10 @@ platforms = [
 python = "3.13.*"
 deepstream-core = { version = "==9.2.0", build = "experimental_2" }
 gst-python = "1.26.*"
+cupy-core = "*"
+cuda-nvrtc = "13.2.*"
+cuda-cudart-dev = "13.2.*"
+pillow = "*"
 
 [tasks]
 start = "python -u app.py"
@@ -18,7 +22,7 @@ environment = "default"
 entrypoint = ["python", "-u", "app.py"]
 
 [tool.celeste.files]
-include = ["app.py"]
+include = ["app.py", "effects.cu", "index.html"]
 
 [tool.celeste.ports]
 camera = { port = 8080, protocol = "http" }
