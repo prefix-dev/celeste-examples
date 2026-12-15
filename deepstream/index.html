@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reachy Mini · Camera effects</title>
+<style>
+  * { box-sizing: border-box }
+  body { margin: auto; padding: 5vh 4vw; max-width: 1280px; background: #101413; color: #f0f3ef; font: 16px system-ui; accent-color: #b7fa74 }
+  header, label, .row { display:flex; align-items:center; justify-content:space-between; gap: 12px }
+  h1 { font-size: clamp(24px, 4vw, 40px); letter-spacing: -.05em; margin: 8px 0 24px }
+  small, output { font: 13px monospace; color: #b7fa74 }
+  main { display:grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 28px }
+  img { width:100%; aspect-ratio:16/9; border-radius:14px; background:black }
+  button { border:1px solid #455049; border-radius:9px; color:inherit; background:#1b211e; padding:12px; cursor:pointer; font:inherit }
+  button:hover { border-color:#b7fa74 }
+  button[aria-pressed=true] { background:#b7fa74; color:#15210b }
+  #modes { display:grid; grid-template-columns: 1fr 1fr; gap:8px; margin-bottom:22px }
+  #modes button:first-child { grid-column:span 2 }
+  input[type=range] { width:100%; margin:12px 0 22px }
+  p { color:#b3beb6; font-size:14px }
+  @media(max-width:850px) { main { grid-template-columns:1fr; gap:12px } }
+</style>
+<small>JETSON THOR / DEEPSTREAM + CUDA</small>
+<header><h1>Reachy Mini</h1><span id="status" role="status">Connecting…</span></header>
+<main>
+  <div><img src="/stream" alt="Reachy Mini camera preview"><p>640 × 360 · Changes apply to everyone watching this camera.</p></div>
+  <section aria-label="Camera effects">
+    <div id="modes"></div>
+    <label for="strength">Effect strength <output id="amount"></output></label>
+    <input type="range" id="strength" min="0" max="100">
+    <label for="zoom">Zoom <output id="scale"></output></label>
+    <input type="range" id="zoom" min="1" max="3" step=".1">
+    <div class="row"><label><input id="mirror" type="checkbox"> Mirror</label><button id="reset">Reset</button></div>
+    <p id="note"></p>
+  </section>
+</main>
+<script type="module">
+const el = id => document.getElementById(id);
+const status = el('status');
+let pending, sending = false;
+async function save(settings) {
+  pending = JSON.stringify(settings);
+  if (sending) return;
+  sending = true;
+  try {
+    while (pending) {
+      const body = pending;
+      pending = null;
+      const response = await fetch('/settings', {method:'POST', headers:{'Content-Type':'application/json'}, body});
+      if (!response.ok) throw Error();
+    }
+    status.textContent = 'Applied';
+  } catch {
+    status.textContent = 'Update failed · retry';
+  } finally { sending = false; }
+}
+try {
+  const {settings, effects, defaults} = await (await fetch('/settings')).json();
+  function show() {
+    for (const button of el('modes').children)
+      button.setAttribute('aria-pressed', button.textContent === settings.effect);
+    el('strength').disabled = settings.effect === 'Original';
+    el('strength').value = settings.strength;
+    el('amount').value = settings.strength + '%';
+    el('zoom').value = settings.zoom;
+    el('scale').value = settings.zoom.toFixed(1) + '×';
+    el('mirror').checked = settings.mirror;
+    el('note').textContent = settings.effect === 'Thermal' ? 'Colors show brightness, not temperature.' : '';
+  }
+  function update(change) { Object.assign(settings, change); show(); save(settings); }
+  for (const effect of effects) {
+    const button = document.createElement('button');
+    button.textContent = effect;
+    button.onclick = () => update({effect});
+    el('modes').append(button);
+  }
+  for (const id of ['strength','zoom'])
+    el(id).oninput = event => update({[id]:event.target.valueAsNumber});
+  el('mirror').onchange = event => update({mirror:event.target.checked});
+  el('reset').onclick = () => update(defaults);
+  show();
+  status.textContent = 'Ready';
+} catch { status.textContent = 'Cannot load controls'; }
+</script>
+</html>

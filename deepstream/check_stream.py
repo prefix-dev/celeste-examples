@@ -21,7 +21,7 @@ def read_frame(stream):
 
 
 if __name__ == "__main__":
-    with urlopen("http://127.0.0.1:8080/", timeout=10) as stream:
+    with urlopen("http://127.0.0.1:8080/stream", timeout=10) as stream:
         first = read_frame(stream)
         start = time.monotonic()
         changed = False

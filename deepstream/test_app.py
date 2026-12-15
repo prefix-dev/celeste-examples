@@ -2,7 +2,7 @@ import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from app import find_camera
+from app import DEFAULTS, find_camera, validate
 
 
 class CameraTest(unittest.TestCase):
@@ -27,3 +27,22 @@ class CameraTest(unittest.TestCase):
         self.add_node("video0", "Other webcam", 0)
         with self.assertRaisesRegex(RuntimeError, "Reachy Mini"):
             find_camera(self.root)
+
+
+class SettingsTest(unittest.TestCase):
+    def test_accepts_full_strength_and_zoom(self):
+        settings = {"effect": "Neon", "strength": 100, "zoom": 3, "mirror": True}
+        self.assertEqual(validate(settings), settings)
+
+    def test_rejects_bad_controls(self):
+        for bad in [
+            {"effect": "Unknown"},
+            {"strength": -1},
+            {"strength": 101},
+            {"zoom": 0},
+            {"zoom": float("nan")},
+            {"mirror": 1},
+            {"other": True},
+        ]:
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                validate(DEFAULTS | bad)

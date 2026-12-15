@@ -27,6 +27,24 @@ this directory in another terminal. It checks 61 frames for JPEG boundaries
 and changes, reports the received frame rate and saves nothing to disk.
 Run `python3 -m unittest` for the camera selection tests without a device.
 
+## Try the effects
+
+Choose **Neon** for cyan and magenta edges, **Thermal** for a false-color
+brightness map, **Kaleidoscope** for twelve mirrored wedges, or **Pixelate**
+for chunky blocks. Thermal uses a regular RGB camera and cannot measure
+temperature. Adjust the strength, zoom up to 3×, or mirror the image.
+**Reset** returns to the original view. All viewers share the same settings
+until the app stops. Reload the page to pick up changes from another viewer.
+
+The raw MJPEG stream is at [`/stream`](http://127.0.0.1:8080/stream).
+Read the current controls with `GET /settings` or change them from a terminal.
+
+```sh
+curl -H 'Content-Type: application/json' \
+  -d '{"effect":"Neon","strength":85,"zoom":1.5,"mirror":true}' \
+  http://127.0.0.1:8080/settings
+```
+
 ## Pipeline
 
 1. The app looks for a Reachy Mini in Linux's video devices and picks index 0
@@ -35,9 +53,23 @@ Run `python3 -m unittest` for the camera selection tests without a device.
    camera. `jpegdec` decodes on the CPU because [Thor's V4L2 decoder lacks
    MJPEG support](https://docs.nvidia.com/metropolis/deepstream/9.1/text/DS_plugin_gst-nvvideo4linux2.html).
 3. DeepStream 9.2's `nvvideoconvert` scales to 640 × 360 NV12 in NVIDIA memory
-   (NVMM). A second conversion returns I420 in system memory for `jpegenc`.
-4. The HTTP server keeps only the latest JPEG so slow viewers skip frames.
-   This example demonstrates scaling and color conversion without a model.
+   (NVMM). A second conversion returns RGBA in system memory.
+4. CuPy uploads the frame and runs [the CUDA kernel](effects.cu) on Thor.
+   It compiles on first use with NVRTC. The result comes back to the CPU for
+   JPEG encoding with Pillow. This keeps the example simple at the cost of
+   extra copies.
+5. The HTTP server keeps only the latest JPEG so slow viewers skip frames.
+
+## Segmentation
+
+The effects above use pixel values and geometry. To separate a person from
+the background, add a trained segmentation model and its preprocessing and
+output configuration. DeepStream's `nvstreammux` and `nvinfer` can run this
+stage before the RGBA conversion. On the tested Thor, both plugins loaded,
+but GStreamer could not find [`nvsegvisual`](https://docs.nvidia.com/deepstream/text/DS_plugin_gst-nvsegvisual).
+A custom compositor could use the model's mask to blur or replace the background.
+This example does not include a model or mask compositor.
+
 
 The manifest pins the experimental DeepStream build. Its Jetson dependencies
 target R39.2.1. Older Thor images may need a different package set.
