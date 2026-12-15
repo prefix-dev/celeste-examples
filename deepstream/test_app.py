@@ -17,15 +17,19 @@ class CameraTest(unittest.TestCase):
         (path / "name").write_text(name + "\n")
         (path / "index").write_text(f"{index}\n")
 
-    def test_selects_reachy_capture_node(self):
-        self.add_node("video0", "Other webcam", 0)
-        self.add_node("video1", "Reachy Mini Camera: Reachy Mini", 1)
-        self.add_node("video2", "Reachy Mini Camera: Reachy Mini", 0)
+    def test_first_camera_wins_regardless_of_name(self):
+        self.add_node("video0", "Webcam 5500", 0)
+        self.add_node("video2", "Reachy Mini", 0)
+        self.assertEqual(find_camera(self.root), "/dev/video0")
+
+    def test_skips_metadata_and_sorts_numerically(self):
+        self.add_node("video1", "USB metadata", 1)
+        self.add_node("video10", "Second camera", 0)
+        self.add_node("video2", "First camera", 0)
         self.assertEqual(find_camera(self.root), "/dev/video2")
 
-    def test_never_falls_back_to_another_camera(self):
-        self.add_node("video0", "Other webcam", 0)
-        with self.assertRaisesRegex(RuntimeError, "Reachy Mini"):
+    def test_missing_camera(self):
+        with self.assertRaisesRegex(RuntimeError, "No camera"):
             find_camera(self.root)
 
 
