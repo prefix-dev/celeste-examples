@@ -65,7 +65,8 @@ python3 fetch_model.py
 celeste run --device thor
 ```
 
-Wait for `Streaming at` before opening [the preview](http://127.0.0.1:8080/).
+You can open [the preview](http://127.0.0.1:8080/) right away. It shows a timer
+while the engine builds and starts playing by itself.
 TensorRT builds an FP16 engine on the device at startup. Allow a few minutes
 each run because Celeste discards the working directory on exit.
 

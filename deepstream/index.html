@@ -12,6 +12,10 @@
   small, output { font: 13px monospace; color: #b7fa74 }
   main { display:grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 28px }
   img { width:100%; aspect-ratio:16/9; border-radius:14px; background:black }
+  #view { position:relative }
+  #startup { position:absolute; inset:0 0 auto; aspect-ratio:16/9; display:grid; place-content:center; justify-items:center; gap:10px; padding:16px; text-align:center }
+  #startup[hidden] { display:none }
+  #startup p { margin:0 }
   button { border:1px solid #455049; border-radius:9px; color:inherit; background:#1b211e; padding:12px; cursor:pointer; font:inherit }
   button:hover { border-color:#b7fa74 }
   button[aria-pressed=true] { background:#b7fa74; color:#15210b }
@@ -24,7 +28,9 @@
 <small>JETSON / DEEPSTREAM + CUDA</small>
 <header><h1>Jetson camera</h1><span id="status" role="status">Connecting…</span></header>
 <main>
-  <div><img src="/stream" alt="Jetson camera preview"><p>640 × 360 · Changes apply to everyone watching this camera.</p></div>
+  <div id="view"><img src="/stream" alt="Jetson camera preview">
+    <div id="startup" role="status" hidden><strong></strong><output aria-live="off"></output><p></p></div>
+    <p>640 × 360 · Changes apply to everyone watching this camera.</p></div>
   <section aria-label="Camera effects">
     <div id="modes"></div>
     <label for="strength"><span id="label">Effect strength</span> <output id="amount"></output></label>
@@ -39,6 +45,27 @@
 const el = id => document.getElementById(id);
 const status = el('status');
 let pending, sending = false;
+async function waitForFrame() {
+  const [title, time, hint] = el('startup').children;
+  for (;;) {
+    try {
+      const {ready, message, seconds} = await (await fetch('/status')).json();
+      el('startup').hidden = ready;
+      if (ready) return true;
+      title.textContent = message + '…';
+      time.value = Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
+      hint.textContent = message.includes('TensorRT') ? 'This takes about 80 seconds on Thor. The preview starts by itself.' : '';
+      status.textContent = 'Starting…';
+    } catch {
+      el('startup').hidden = false;
+      title.textContent = 'The app stopped before the first frame';
+      time.value = '';
+      hint.textContent = 'Check the terminal running Celeste, then reload this page.';
+      return false;
+    }
+    await new Promise(resolve => setTimeout(resolve, 1000));
+  }
+}
 async function save(settings) {
   pending = JSON.stringify(settings);
   if (sending) return;
@@ -86,7 +113,7 @@ try {
   el('mirror').onchange = event => update({mirror:event.target.checked});
   el('reset').onclick = () => update(defaults);
   show();
-  status.textContent = 'Ready';
+  status.textContent = await waitForFrame() ? 'Ready' : 'Disconnected';
 } catch { status.textContent = 'Cannot load controls'; }
 </script>
 </html>

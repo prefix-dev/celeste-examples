@@ -7,6 +7,7 @@ import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import Condition, Thread
+from time import monotonic
 
 ICON = b"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
 <rect width="32" height="32" rx="7" fill="#101413"/>
@@ -143,6 +144,10 @@ def next_sample(gst, pipeline, output, timeout):
 
 
 class Preview(BaseHTTPRequestHandler):
+    def log_request(self, code="-", size="-"):
+        if self.path != "/status":  # The page polls this every second at startup.
+            super().log_request(code, size)
+
     def reply(self, content_type, data):
         self.send_response(200)
         self.send_header("Content-Type", content_type)
@@ -179,6 +184,13 @@ class Preview(BaseHTTPRequestHandler):
                 "settings": self.server.settings,
                 "effects": self.server.effects,
                 "defaults": DEFAULTS,
+            }
+            return self.reply("application/json", json.dumps(state).encode())
+        if self.path == "/status":
+            state = {
+                "ready": self.server.frame is not None,
+                "message": self.server.startup,
+                "seconds": int(monotonic() - self.server.started),
             }
             return self.reply("application/json", json.dumps(state).encode())
         if self.path != "/stream":
@@ -260,7 +272,10 @@ def main():
         server.frame = None
         server.effects = EFFECTS
         server.settings = DEFAULTS
+        server.started = monotonic()
+        server.startup = "Starting the video" if use_video else "Starting the camera"
         if segmentation:
+            server.startup = "Building the TensorRT engine"
             print(
                 "Building the PP-HumanSeg TensorRT engine. This can take several minutes."
             )

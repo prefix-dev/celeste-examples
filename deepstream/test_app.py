@@ -1,8 +1,10 @@
+import json
 import unittest
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Thread
+from time import monotonic
 from urllib.request import urlopen
 
 from app import DEFAULTS, EFFECTS, SEGMENTATION, Preview, find_camera, validate
@@ -65,6 +67,28 @@ class SettingsTest(unittest.TestCase):
 
 
 class PreviewTest(unittest.TestCase):
+    def status(self, frame):
+        with ThreadingHTTPServer(("127.0.0.1", 0), Preview) as server:
+            server.frame = frame
+            server.startup = "Building the TensorRT engine"
+            server.started = monotonic() - 5
+            thread = Thread(target=server.handle_request, daemon=True)
+            thread.start()
+            url = f"http://127.0.0.1:{server.server_port}/status"
+            with urlopen(url, timeout=3) as response:
+                state = json.load(response)
+            thread.join(timeout=3)
+            return state
+
+    def test_status_explains_the_wait_before_the_first_frame(self):
+        self.assertEqual(
+            self.status(None),
+            {"ready": False, "message": "Building the TensorRT engine", "seconds": 5},
+        )
+
+    def test_status_is_ready_after_the_first_frame(self):
+        self.assertTrue(self.status(b"jpeg")["ready"])
+
     def test_browser_can_load_camera_icon(self):
         with ThreadingHTTPServer(("127.0.0.1", 0), Preview) as server:
             thread = Thread(target=server.handle_request, daemon=True)
