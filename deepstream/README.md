@@ -5,12 +5,15 @@ numeric device order and streams a 640 × 360 MJPEG preview through Celeste.
 
 ## Run on Jetson
 
-Use a Jetson AGX Thor or Orin Nano running prefix-os with L4T R39.2.1 and CUDA 13.2.
+Use a Jetson AGX Thor running prefix-os with L4T R39.2.1 and CUDA 13.2.
 The computer running Celeste needs read access to the private
 [DeepStream packages](https://prefix.dev/channels/@prefix-dev/nvidia/packages/deepstream-core).
 If needed, sign in with `pixi auth login prefix.dev --oauth --oauth-scope channel:read`.
 
-From this directory, run the following command, replacing `thor` with your device name (for example, `jetson-orin-nano`).
+The lockfile currently targets Thor (CUDA arch 11.0). TensorRT ships separate
+kernels for each GPU architecture, so it does not run on an Orin Nano yet.
+
+From this directory, run the following command, replacing `thor` with your device name.
 
 ```sh
 celeste run --device thor

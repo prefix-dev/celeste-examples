@@ -1,8 +1,9 @@
 [workspace]
 name = "deepstream"
 channels = ["https://prefix.dev/prefix-dev/nvidia", "conda-forge"]
+# Thor only: the TensorRT kernels are selected by the CUDA arch.
 platforms = [
-    { subdir = "linux-aarch64", glibc = "2.39", cuda = { driver = "13.2", arch = "8.7" } },
+    { subdir = "linux-aarch64", glibc = "2.39", cuda = { driver = "13.2", arch = "11.0" } },
 ]
 
 [dependencies]

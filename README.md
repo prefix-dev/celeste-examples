@@ -9,7 +9,7 @@ Pixi projects to run on a device with the `celeste` CLI. Each directory is one e
 | [rerun](rerun) | A simulated rover, watched live in Rerun on your computer | Any device |
 | [ros-robot](ros-robot) | A simulated ROS 2 TurtleBot3, shown in RViz2 and driven from your computer | Any device |
 | [isaac-apriltag](isaac-apriltag) | Isaac ROS AprilTag on the GPU locating a camera, watched in Rerun | NVIDIA Jetson AGX Thor |
-| [deepstream](deepstream) | Live USB camera effects and optional person segmentation with NVIDIA DeepStream | Jetson AGX Thor or Orin Nano with a USB camera |
+| [deepstream](deepstream) | Live USB camera effects and optional person segmentation with NVIDIA DeepStream | Jetson AGX Thor with a USB camera |
 | [pytorch-cuda](pytorch-cuda) | The CPU against an NVIDIA GPU, rendering the same Mandelbrot zoom | Linux or Windows with an NVIDIA GPU |
 | [mojo-mandelbrot](mojo-mandelbrot) | Python against Mojo on the CPU and the GPU | Linux or macOS |
 

@@ -1,10 +1,10 @@
 version: 7
 platforms:
-- name: linux-aarch64-cuda-13-2-glibc-2-39-cuda-arch-8-7
+- name: linux-aarch64-cuda-13-2-glibc-2-39-cuda-arch-11-0
   subdir: linux-aarch64
   virtual-packages:
   - __cuda=13.2
-  - __cuda_arch=8.7
+  - __cuda_arch=11.0
   - __glibc=2.39
   - __unix=0
   - __linux=4.18
@@ -15,7 +15,7 @@ environments:
     - url: https://prefix.dev/prefix-dev/nvidia/
     - url: https://conda.anaconda.org/conda-forge/
     packages:
-      linux-aarch64-cuda-13-2-glibc-2-39-cuda-arch-8-7:
+      linux-aarch64-cuda-13-2-glibc-2-39-cuda-arch-11-0:
       - conda: https://prefix.dev/conda-forge/linux-aarch64/_openmp_mutex-4.5-20_gnu.conda
       - conda: https://prefix.dev/conda-forge/linux-aarch64/alsa-lib-1.2.16.1-h5bc82ec_1.conda
       - conda: https://prefix.dev/conda-forge/linux-aarch64/aom-3.14.1-pl5321hf5316b6_2.conda
@@ -220,8 +220,8 @@ environments:
       - conda: https://prefix.dev/prefix-dev/nvidia/linux-aarch64/deepstream-core-9.2.0-experimental_3.conda
       - conda: https://prefix.dev/prefix-dev/nvidia/linux-aarch64/jetson-gstreamer-39.2.1-jetson_experimental_2.conda
       - conda: https://prefix.dev/prefix-dev/nvidia/linux-aarch64/jetson-l4t-multimedia-39.2.1-jetson_experimental_0.conda
-      - conda: https://prefix.dev/prefix-dev/nvidia/linux-aarch64/jetson-tensorrt-10.16.2.10-jetson_experimental_1.conda
-      - conda: https://prefix.dev/prefix-dev/nvidia/linux-aarch64/jetson-tensorrt-resources-10.16.2.10-jetson_experimental_1.conda
+      - conda: https://prefix.dev/prefix-dev/nvidia/linux-aarch64/jetson-tensorrt-10.16.2.10-jetson_experimental_2.conda
+      - conda: https://prefix.dev/prefix-dev/nvidia/linux-aarch64/jetson-tensorrt-resources-10.16.2.10-jetson_sm110_experimental_2.conda
 packages:
 - conda: https://prefix.dev/conda-forge/linux-aarch64/_openmp_mutex-4.5-20_gnu.conda
   build_number: 20
@@ -3236,11 +3236,11 @@ packages:
   run_exports: {}
   size: 28942818
   timestamp: 1794910886576
-- conda: https://prefix.dev/prefix-dev/nvidia/linux-aarch64/jetson-tensorrt-10.16.2.10-jetson_experimental_1.conda
-  sha256: 40305dc24376bb51c71a8050fe918c9e49bf741e34bcc0a907debe64f08a0be9
-  md5: 7de00773fe2f5e4550c89af5ba7d597b
+- conda: https://prefix.dev/prefix-dev/nvidia/linux-aarch64/jetson-tensorrt-10.16.2.10-jetson_experimental_2.conda
+  sha256: 56652bf08423dfa9e63bc2168a74ca1f58bbd2255a1fe504586c2f6c6066bc43
+  md5: fcd05061fd88cb265d4dad055e8cddb9
   depends:
-  - jetson-tensorrt-resources ==10.16.2.10 jetson_experimental_1
+  - jetson-tensorrt-resources ==10.16.2.10 jetson_sm*_experimental_2
   - __glibc >=2.39
   - __cuda >=13.2
   - cuda-version 13.2.*
@@ -3256,16 +3256,18 @@ packages:
   - tensorrt <0
   license: LicenseRef-NVIDIA-TensorRT
   run_exports: {}
-  size: 477990341
-  timestamp: 1793030808164
-- conda: https://prefix.dev/prefix-dev/nvidia/linux-aarch64/jetson-tensorrt-resources-10.16.2.10-jetson_experimental_1.conda
-  sha256: 1fc469ce01fc5b97889b9aae63d42174d6945d03fb589e640e3066bdff8855e2
-  md5: ce2ca4853ddd3e1ba60711ba7fd872da
+  size: 690606235
+  timestamp: 1797350614069
+- conda: https://prefix.dev/prefix-dev/nvidia/linux-aarch64/jetson-tensorrt-resources-10.16.2.10-jetson_sm110_experimental_2.conda
+  sha256: 8415fa06da5396afb8cc9a278a5c65c9629c0e8f77c0148d1c2980c75801c9ed
+  md5: 0dfcb5f93ed60c71c5a93162e0b62309
   depends:
+  - __cuda >=13.2
+  - __cuda_arch ==11.0
   - __glibc >=2.39
   - libgcc >=13
   - libstdcxx >=13
   license: LicenseRef-NVIDIA-TensorRT
   run_exports: {}
-  size: 452641811
-  timestamp: 1793030808164
+  size: 240029971
+  timestamp: 1797350614069
