@@ -13,14 +13,18 @@ URL = (
 SHA256 = "552d8a984054e59b5d773d24b9b12022b22046ceb2bbc4c9aaeaceb36a9ddf24"
 
 
-def verify(data):
-    if hashlib.sha256(data).hexdigest() != SHA256:
-        raise ValueError("PP-HumanSeg SHA-256 mismatch. Refusing to install the model.")
+def verify(data, sha256):
+    if hashlib.sha256(data).hexdigest() != sha256:
+        raise ValueError("SHA-256 mismatch. Refusing to install the download.")
+
+
+def install(url, sha256, path):
+    with urlopen(url, timeout=60) as response:
+        data = response.read()
+    verify(data, sha256)
+    path.write_bytes(data)
+    print(f"Verified and installed {path}")
 
 
 if __name__ == "__main__":
-    with urlopen(URL, timeout=60) as response:
-        data = response.read()
-    verify(data)
-    MODEL.write_bytes(data)
-    print(f"Verified and installed {MODEL}")
+    install(URL, SHA256, MODEL)

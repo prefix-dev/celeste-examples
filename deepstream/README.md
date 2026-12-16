@@ -35,6 +35,24 @@ this directory in another terminal. It checks 61 frames for JPEG boundaries
 and changes, reports the received frame rate and saves nothing to disk.
 Run `python3 -m unittest` for the local tests without a device.
 
+## Play a video instead of the camera
+
+The app plays `video.mp4` from this directory in a loop when that file exists,
+so you can try it without a camera. This command downloads a one-minute clip of
+people walking (6 MB) and verifies its SHA-256.
+
+```sh
+python3 fetch_video.py
+celeste run --device thor
+```
+
+To use your own clip, save it as `video.mp4`. It must be an MP4 with H.264 video.
+Move the file out of this directory to go back to the camera.
+
+The clip is `face-demographics-walking.mp4` from
+[Intel's sample videos](https://github.com/intel-iot-devkit/sample-videos),
+licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
 ## Segment people on Thor
 
 Stop any running preview, then run these commands from this directory on

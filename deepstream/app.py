@@ -15,6 +15,7 @@ ICON = b"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
 </svg>"""
 EFFECTS = ["Original", "Neon", "Thermal", "Kaleidoscope", "Pixelate"]
 SEGMENTATION = ["People", "Mask"]
+VIDEO = Path("video.mp4")
 DEFAULTS = {"effect": "Original", "strength": 100, "zoom": 1, "mirror": False}
 
 
@@ -99,6 +100,46 @@ def camera_input(gst, device):
             if modes.can_intersect(gst.Caps.from_string(caps)):
                 return f"v4l2src device={device} ! {caps} ! {decoder}"
     raise RuntimeError(f"{device} does not advertise MJPEG or raw video")
+
+
+def video_input(path):
+    # clocksync plays the file at its own frame rate instead of as fast as possible.
+    return (
+        f"filesrc location={path} ! qtdemux ! h264parse ! avdec_h264 ! "
+        "videoconvert ! clocksync name=video"
+    )
+
+
+def seek_to_start(gst, pipeline):
+    # Segment seeks post SEGMENT_DONE instead of ending the stream, so it can loop.
+    seek = gst.Event.new_seek(
+        1.0,
+        gst.Format.TIME,
+        gst.SeekFlags.SEGMENT,
+        gst.SeekType.SET,
+        0,
+        gst.SeekType.NONE,
+        0,
+    )
+    # Send it once from the source. A pipeline seek would go through every appsink.
+    if not pipeline.get_by_name("video").get_static_pad("src").send_event(seek):
+        raise RuntimeError(f"Cannot loop {VIDEO}")
+
+
+def next_sample(gst, pipeline, output, timeout):
+    bus = pipeline.get_bus()
+    for _ in range(timeout * 10):
+        sample = output.emit("try-pull-sample", gst.SECOND // 10)
+        if sample is not None:
+            return sample
+        message = bus.pop_filtered(gst.MessageType.ERROR | gst.MessageType.SEGMENT_DONE)
+        if message is None:
+            continue
+        if message.type == gst.MessageType.ERROR:
+            error, debug = message.parse_error()
+            raise RuntimeError(f"{error.message}\n{debug}")
+        seek_to_start(gst, pipeline)
+    raise RuntimeError(f"No frame received within {timeout} seconds")
 
 
 class Preview(BaseHTTPRequestHandler):
@@ -200,13 +241,17 @@ def main():
     # Scan in-process because the external GStreamer plugin loader fails on Thor.
     os.environ["GST_REGISTRY_FORK"] = "no"
     Gst.init(None)
-    device = find_camera()
+    use_video = VIDEO.is_file()
+    if use_video:
+        source = video_input(VIDEO)
+        print(f"Playing {VIDEO} instead of the camera")
+    else:
+        device = find_camera()
+        source = camera_input(Gst, device)
+        print(f"Opening camera on {device}")
     render = make_renderer()
-    print(f"Opening camera on {device}")
     segmentation = Path("models/people.onnx").is_file()
-    pipeline = Gst.parse_launch(
-        camera_pipeline(camera_input(Gst, device), segmentation)
-    )
+    pipeline = Gst.parse_launch(camera_pipeline(source, segmentation))
     sink = pipeline.get_by_name("preview")
     visual = pipeline.get_by_name("visual")
     segmented = pipeline.get_by_name("segmented")
@@ -232,18 +277,12 @@ def main():
                     visual.props.alpha = settings["strength"] / 100
                 output = segmented if use_mask else sink
                 timeout = 300 if segmentation and server.frame is None else 10
-                sample = output.emit("try-pull-sample", timeout * Gst.SECOND)
-                if sample is None:
-                    error = pipeline.get_bus().pop_filtered(Gst.MessageType.ERROR)
-                    if error:
-                        message, debug = error.parse_error()
-                        raise RuntimeError(f"{message.message}\n{debug}")
-                    raise RuntimeError(
-                        f"No camera frame received within {timeout} seconds"
-                    )
+                sample = next_sample(Gst, pipeline, output, timeout)
                 buffer = sample.get_buffer()
                 frame = render(buffer.extract_dup(0, buffer.get_size()), settings)
                 if server.frame is None:
+                    if use_video:  # The file is only seekable once it is playing.
+                        seek_to_start(Gst, pipeline)
                     print("Streaming at http://127.0.0.1:8080")
                 with server.ready:
                     server.frame = frame

@@ -24,7 +24,8 @@ entrypoint = ["python", "-u", "app.py"]
 
 [tool.celeste.files]
 respect-gitignore = false
-include = ["app.py", "effects.cu", "index.html", "models/people.*"]
+# Every pattern must match a file, so the optional video shares one with app.py.
+include = ["{app.py,video.mp4}", "effects.cu", "index.html", "models/people.*"]
 exclude = ["models/*.engine"]
 
 [tool.celeste.ports]
