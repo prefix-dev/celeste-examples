@@ -2,8 +2,8 @@
 that streams a live reading, all on 127.0.0.1:8080.
 
 It listens on loopback only. On a device, the only way to reach it is
-`celeste apps port-forward`, which carries connections to the port the
-manifest declares as `dashboard`.
+`celeste run start` or `celeste workspace port-forward start dashboard`,
+which carry connections to the port the manifest declares as `dashboard`.
 """
 
 import asyncio

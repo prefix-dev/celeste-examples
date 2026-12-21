@@ -6,12 +6,12 @@ A small Pixi project that prints a colorful report about the device it runs on, 
 x86-64, ARM64 or RISC-V processor (like a Raspberry Pi or an NVIDIA Jetson), a Mac with Apple
 silicon, and a Windows PC.
 
-`pixi.toml` tells celeste what to run and which project files to ship:
+`pixi.toml` defines the `start` task that prints the report, and tells celeste which project files
+to ship:
 
 ```toml
-[tool.celeste]
-environment = "default"
-entrypoint = ["python", "colors.py"]
+[tasks]
+start = "python colors.py"
 
 [tool.celeste.files]
 include = ["colors.py"]
@@ -22,7 +22,7 @@ include = ["colors.py"]
 From this directory:
 
 ```sh
-celeste run --device <device>
+celeste run --device <device> start
 ```
 
 On a macOS or Windows device, add `--isolation best-effort`. The device downloads the packages for

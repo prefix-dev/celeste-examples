@@ -8,12 +8,9 @@ max-core = "==26.7.0"
 python = "3.14.*"
 
 [tasks]
-# Runs the race on this computer, to try it without a device.
+# Runs the race: on a device with `celeste run start`, on this computer with
+# `pixi run start`.
 start = "python race.py"
-
-[tool.celeste]
-environment = "default"
-entrypoint = ["python", "race.py"]
 
 [tool.celeste.files]
 include = ["race.py", "escape.mojo", "cpu.mojo", "gpu.mojo"]

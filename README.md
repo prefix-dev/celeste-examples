@@ -1,6 +1,7 @@
 # Celeste examples
 
-Pixi projects to run on a device with the `celeste` CLI. Each directory is one example with its own README.
+Pixi projects to run on a device with the `celeste` CLI. Each directory is one example with its own README
+and a `start` task, the one that runs on the device.
 
 | Example | Shows | Runs on |
 | --- | --- | --- |
@@ -26,10 +27,12 @@ Then run an example:
 ```sh
 git clone https://github.com/prefix-dev/celeste-examples
 cd celeste-examples/python-colors
-celeste run --device <device>
+celeste run --device <device> start
 ```
 
-On a macOS or Windows device, add `--isolation best-effort`.
+On a macOS or Windows device, add `--isolation best-effort`. Options after the task name go to the
+task, so put `celeste`'s own options before it. `pixi run start` runs the same task on this
+computer, without a device.
 
 ## License
 

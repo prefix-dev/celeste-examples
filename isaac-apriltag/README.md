@@ -24,22 +24,29 @@ see [Jetson libraries](#jetson-libraries).
 | `scene.py` | The room, the tag map, the camera's flight path and the renderer (NumPy and OpenCV, no ROS). |
 | `detector.launch.py` | The Zenoh router, and `AprilTagNode` in a component container. |
 | `localize.py` | Camera pose from tag detections: Kabsch on tag centres with three or more tags, otherwise each tag's own orientation. |
-| `app.py` | Entrypoint: starts the detector, publishes `/camera/image` and `/camera/camera_info`, reads `/tag_detections`, and serves Rerun on port 9876. |
+| `app.py` | The `start` task: starts the detector, publishes `/camera/image` and `/camera/camera_info`, reads `/tag_detections`, and serves Rerun on port 9876. |
 
 The ROS nodes talk through a Zenoh router on the run's loopback, as in the `ros-robot` demo. Only
-Rerun's port leaves the device:
+Rerun's port leaves the device. `pixi.toml` defines the device task for `linux-aarch64` alone, the
+one platform that locks Isaac ROS, and the viewer task in its own environment:
 
 ```toml
+[target.linux-aarch64.tasks]
+start = "python -u app.py"
+
+[feature.viewer.tasks]
+viewer = "rerun --connect rerun+http://127.0.0.1:9876/proxy"
+
 [tool.celeste.ports]
 stream = { port = 9876, protocol = "http" }
 ```
 
 ## Run it
 
-In one terminal, from this directory, start the demo on the device:
+In one terminal, from this directory, run the `start` task on the device:
 
 ```sh
-celeste run --device <device>
+celeste run --device <device> start
 ```
 
 In a second terminal, from this directory, open the viewer, which connects to the forwarded port
