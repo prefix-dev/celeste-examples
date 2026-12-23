@@ -1,0 +1,35 @@
+[workspace]
+name = "eink-chat"
+# ruben-arts holds the packages built from recipes/, which conda-forge does not have.
+channels = ["conda-forge", "https://prefix.dev/ruben-arts"]
+platforms = ["linux-aarch64", "osx-arm64", "linux-64"]
+
+[dependencies]
+python = "3.14.*"
+pillow = "*"
+
+# The display's driver, which only the device needs.
+[target.linux-aarch64.dependencies]
+inky = "2.8.*"
+
+[tasks]
+# Draws the image on this computer, without a display.
+preview = "python hello.py --preview preview.png"
+
+# Turns on the device's SPI bus and lets applications use it, until the device reboots.
+[feature.setup.dependencies]
+dtc = "*"
+
+[feature.setup.tasks.setup-device]
+args = ["device"]
+cmd = "sh device/setup.sh {{ device }}"
+
+[environments]
+setup = { features = ["setup"], no-default-feature = true }
+
+[tool.celeste]
+environment = "default"
+entrypoint = ["python", "-u", "hello.py"]
+
+[tool.celeste.files]
+include = ["hello.py"]

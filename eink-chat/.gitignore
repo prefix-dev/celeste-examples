@@ -1,0 +1,9 @@
+# pixi environments
+.pixi/*
+!.pixi/config.toml
+# Built by recipes/
+channel/
+# Compiled by `pixi run setup-device`
+*.dtbo
+# Written by `pixi run preview`
+preview.png

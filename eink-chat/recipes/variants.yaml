@@ -1,0 +1,12 @@
+# spidev is compiled for one Python version, which has to match pixi.toml's.
+python:
+  - 3.14.* *_cp314
+c_compiler:
+  - gcc
+# The oldest that cross-compiles for linux-aarch64 from macOS too.
+c_compiler_version:
+  - 15
+c_stdlib:
+  - sysroot
+c_stdlib_version:
+  - "2.28"
