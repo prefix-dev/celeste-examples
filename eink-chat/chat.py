@@ -10,6 +10,7 @@ import base64
 import io
 import json
 import queue
+import re
 import secrets
 import socket
 import threading
@@ -28,6 +29,7 @@ MAX_BODY = 1_000_000  # Mostly the image, a JPEG that fits the display.
 MAX_TEXT = 280
 MAX_SENDER = 64
 DISPLAY_OFF = "The display is off, as after every reboot. Turn it on from your computer: pixi run setup-device <device>"
+GONE = "That message is no longer there."
 
 FILES = {
     "/": ("chat.html", "text/html; charset=utf-8"),
@@ -63,7 +65,8 @@ class Handler(BaseHTTPRequestHandler):
         return DISPLAY_OFF if self.has_display and not is_available() else None
 
     def do_POST(self) -> None:
-        if self.path not in ("/api/messages", "/preview.png"):
+        on_message = re.fullmatch(r"/api/messages/([0-9a-f]+)/(show|remove)", self.path)
+        if not on_message and self.path not in ("/api/messages", "/preview.png"):
             self.reply_json(404, {"error": "not found"})
             return
         # Other websites can post to a port forwarded to your computer. Celeste puts the page's own
@@ -78,16 +81,23 @@ class Handler(BaseHTTPRequestHandler):
             if not 0 < length <= MAX_BODY:
                 raise ValueError(f"a message is 1 to {MAX_BODY} bytes")
             message = json.loads(self.rfile.read(length))
+            speed = message.get("speed", SPEEDS[0])
+            if speed not in SPEEDS:
+                raise ValueError(f"speed is one of {', '.join(SPEEDS)}")
+            if on_message:
+                message_id, action = on_message.groups()
+                if action == "show":
+                    self.show_again(message_id, speed)
+                else:
+                    self.remove(message_id)
+                return
             preview = self.path == "/preview.png"
             encoded = message.get("image")
             photo = None if encoded is None else decode_photo(encoded)
             # An image needs no text, and a preview shows a message that is not finished.
             text = clean(message["text"], MAX_TEXT, may_be_empty=preview or photo is not None)
             sender = clean(message["from"], MAX_SENDER, may_be_empty=preview)
-            speed = message.get("speed", SPEEDS[0])
-            if speed not in SPEEDS:
-                raise ValueError(f"speed is one of {', '.join(SPEEDS)}")
-        except (ValueError, KeyError, TypeError) as error:
+        except (ValueError, KeyError, TypeError, AttributeError) as error:
             self.reply_json(400, {"error": f"not a message: {error}"})
             return
         if preview:
@@ -106,6 +116,31 @@ class Handler(BaseHTTPRequestHandler):
             to_display.put((text, sender, photo, speed))
         self.reply_json(200, {"received": True})
 
+    def show_again(self, message_id: str, speed: str) -> None:
+        # Before looking for the message, which someone else can remove meanwhile.
+        image = images.get(message_id)
+        message = find(message_id)
+        if message is None:
+            self.reply_json(404, {"error": GONE})
+        elif not self.has_display:
+            self.reply_json(400, {"error": "This device has no display."})
+        elif problem := self.problem():
+            self.reply_json(503, {"error": problem})
+        else:
+            photo = image and decode_photo(base64.b64encode(image).decode())
+            print(f"Showing the message from {message['from']} again.")
+            to_display.put((message["text"], message["from"], photo, speed))
+            self.reply_json(200, {"shown": True})
+
+    def remove(self, message_id: str) -> None:
+        try:
+            recent.remove(find(message_id))
+        except ValueError:
+            self.reply_json(404, {"error": GONE})
+            return
+        images.pop(message_id, None)
+        self.reply_json(200, {"removed": True})
+
     def reply_json(self, status: int, body: dict) -> None:
         self.reply(status, json.dumps(body).encode(), "application/json")
 
@@ -118,6 +153,10 @@ class Handler(BaseHTTPRequestHandler):
 
     def log_message(self, *_) -> None:
         """Keeps the task's log to the messages."""
+
+
+def find(message_id: str) -> dict | None:
+    return next((message for message in list(recent) if message["id"] == message_id), None)
 
 
 def remember(message: dict, encoded: str | None) -> None:
