@@ -32,13 +32,13 @@ TRAIL = 600  # positions of each path to keep on screen
 os.environ["RMW_IMPLEMENTATION"] = "rmw_zenoh_cpp"
 os.environ["ZENOH_CONFIG_OVERRIDE"] = 'connect/endpoints=["tcp/127.0.0.1:7447"]'
 # ROS writes its logs under ROS_HOME, which defaults to a directory in HOME
-# that a confined application may not be able to write.
+# that a confined task run may not be able to write.
 _ros_home = Path(tempfile.gettempdir()) / "isaac-apriltag"
 os.environ.setdefault("ROS_HOME", str(_ros_home))
 os.environ.setdefault("ROS_LOG_DIR", str(_ros_home / "log"))
 Path(os.environ["ROS_LOG_DIR"]).mkdir(parents=True, exist_ok=True)
 # cuAprilTags ships PTX only up to sm_89, so on Thor the driver JIT-compiles its
-# kernels at start; keep the result where a confined application can write.
+# kernels at start; keep the result where a confined task run can write.
 os.environ.setdefault("CUDA_CACHE_PATH", str(_ros_home / "cuda-cache"))
 
 import numpy as np  # noqa: E402

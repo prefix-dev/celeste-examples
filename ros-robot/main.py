@@ -14,7 +14,7 @@ here = Path(__file__).resolve().parent
 env = dict(os.environ)
 env["RMW_IMPLEMENTATION"] = "rmw_zenoh_cpp"
 # ROS writes its logs under ROS_HOME, which defaults to a directory in HOME
-# that a confined application may not be able to write.
+# that a confined task run may not be able to write.
 ros_home = Path(tempfile.gettempdir()) / "ros-robot"
 env.setdefault("ROS_HOME", str(ros_home))
 env.setdefault("ROS_LOG_DIR", str(ros_home / "log"))

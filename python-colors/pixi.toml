@@ -8,12 +8,9 @@ python = "3.14.*"
 rich = ">=14"
 
 [tasks]
-# Prints the report for this computer, to try it without a device.
+# Prints the report for the computer it runs on: a device with
+# `celeste run start`, this computer with `pixi run start`.
 start = "python colors.py"
-
-[tool.celeste]
-environment = "default"
-entrypoint = ["python", "colors.py"]
 
 [tool.celeste.files]
 include = ["colors.py"]
