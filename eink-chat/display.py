@@ -188,12 +188,21 @@ def is_available() -> bool:
     return all(os.access(path, os.R_OK | os.W_OK) for path in DEVICE_FILES)
 
 
+class NoEeprom:
+    """Stands in for the I2C bus, on which inky reads the panel's type: this one is known.
+
+    Opening the real one fails on Python 3.14 until conda-forge has smbus2 0.6.
+    """
+
+    def write_i2c_block_data(self, *_) -> None:
+        raise OSError("the EEPROM is not read")
+
+
 def show(image: Image.Image, speed: str) -> None:
     # Linux only, so --preview works on any computer.
     from inky.inky_e640 import Inky
 
-    # inky.auto() would find the panel through its EEPROM, but that needs I2C as well as SPI.
-    display = Inky(speed=getattr(Inky, speed.upper()))
+    display = Inky(speed=getattr(Inky, speed.upper()), i2c_bus=NoEeprom())
     display.set_image(image, saturation=0)
     print(f"Refreshing the display at {speed} speed...")
     start = time.monotonic()
