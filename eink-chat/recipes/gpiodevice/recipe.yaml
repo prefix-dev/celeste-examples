@@ -1,0 +1,37 @@
+context:
+  version: "0.1.0"
+
+package:
+  name: gpiodevice
+  version: ${{ version }}
+
+source:
+  url: https://pypi.org/packages/source/g/gpiodevice/gpiodevice-${{ version }}.tar.gz
+  sha256: 823185e2230aba7a015f00b9f8045840f8f9253d2d58c76950065f446eb417b2
+
+build:
+  number: 0
+  noarch: python
+  script:
+    env:
+      # The version comes from git tags, which the sdist does not have.
+      UV_DYNAMIC_VERSIONING_BYPASS: ${{ version }}
+    content: python -m pip install . -vv --no-deps --no-build-isolation
+
+requirements:
+  host:
+    - python 3.14.*
+    - pip
+    - hatchling
+    - hatch-fancy-pypi-readme
+    - hatch-requirements-txt
+    - uv-dynamic-versioning
+  run:
+    - python >=3.9
+    - gpiod-python
+
+about:
+  homepage: https://github.com/pimoroni/gpiodevice-python
+  license: MIT
+  license_file: LICENSE
+  summary: Helper library for working with Linux gpiochip devices

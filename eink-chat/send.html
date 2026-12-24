@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fleet chat</title>
+<link rel="stylesheet" href="/style.css">
+<script src="/photo.js"></script>
+</head>
+<body>
+<main>
+  <header><h1>Fleet chat</h1><span id="user" class="muted"></span></header>
+
+  <section id="error" class="card bad" role="alert" hidden></section>
+
+  <form id="login" class="card" hidden>
+    <p>Sign in to Celeste to see your devices.</p>
+    <label class="field" for="server">Celeste address</label>
+    <div class="row">
+      <input id="server" type="url" required>
+      <button class="primary">Sign in</button>
+    </div>
+    <p id="login-link" class="muted" style="margin: 12px 0 0" hidden>
+      Approve the sign-in in your browser: <a target="_blank" rel="noreferrer"></a>
+    </p>
+  </form>
+
+  <div id="chat" hidden>
+    <section class="card">
+      <label class="field" for="fleet">Fleet</label>
+      <div class="row">
+        <select id="fleet"></select>
+        <button id="connect" type="button">Check again</button>
+      </div>
+      <p id="summary" class="muted" style="margin: 14px 0 0" aria-live="polite"></p>
+      <ul id="devices"></ul>
+    </section>
+
+    <form id="message" class="card">
+      <label class="field" for="text">Message</label>
+      <input id="text" type="text" maxlength="280" value="I love you" required autocomplete="off">
+      <label class="field" for="photo" style="margin-top: 16px">Image</label>
+      <div class="row">
+        <input id="photo" type="file" accept="image/*">
+        <button id="remove-photo" type="button" hidden>Remove</button>
+      </div>
+      <img id="preview" width="600" height="400" alt="">
+      <div id="speed-field" hidden>
+        <label class="field" for="speed">Display refresh</label>
+        <select id="speed">
+          <option value="normal">Best colors, 20 seconds</option>
+          <option value="medium">Paler colors, 16 seconds</option>
+          <option value="fast">Palest colors, 11 seconds</option>
+        </select>
+      </div>
+      <button id="send" class="primary" disabled>Send</button>
+    </form>
+  </div>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let user = null;
+let devices = [];
+
+async function api(path, body) {
+  const response = await fetch(path, body && { method: "POST", body: JSON.stringify(body) }).catch(() => {
+    throw new Error("Fleet chat stopped on this computer. Start it again with pixi run send.");
+  });
+  const answer = await response.json();
+  if (!response.ok) throw new Error(answer.error);
+  return answer;
+}
+
+function showError(error) {
+  $("error").textContent = error ? error.message : "";
+  $("error").hidden = !error;
+}
+
+async function openSession() {
+  const session = await api("/api/session");
+  user = session.user;
+  $("login").hidden = Boolean(user);
+  $("chat").hidden = !user;
+  if (!user) {
+    $("server").value ||= session.server;
+    return false;
+  }
+  $("user").textContent = `Signed in as ${user}`;
+  const fleets = session.fleets.sort((a, b) => a.name.localeCompare(b.name));
+  $("fleet").replaceChildren(
+    ...fleets.map((fleet) => new Option(fleet.name, fleet.id, false, fleet.name === user)),
+    new Option("All fleets", "all"),
+  );
+  drawPreview();
+  connect();
+  return true;
+}
+
+$("login").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  showError();
+  const button = event.submitter;
+  button.disabled = true;
+  try {
+    const { url } = await api("/api/login", { server: $("server").value });
+    const link = $("login-link").querySelector("a");
+    link.href = link.textContent = url;
+    $("login-link").hidden = false;
+    while (!(await openSession())) await new Promise((done) => setTimeout(done, 2000));
+  } catch (error) {
+    showError(error);
+  }
+  button.disabled = false;
+});
+
+async function connect() {
+  showError();
+  devices = [];
+  $("devices").replaceChildren();
+  $("summary").textContent = "Looking for devices that run the chat app…";
+  $("connect").disabled = $("fleet").disabled = true;
+  updateSend();
+  try {
+    ({ devices } = await api("/api/connect", { fleet: $("fleet").value }));
+    const order = ["running", "not-running", "unreachable"];
+    devices.sort((a, b) => order.indexOf(a.state) - order.indexOf(b.state) || a.name.localeCompare(b.name));
+    const running = devices.filter((device) => device.state === "running").length;
+    $("summary").textContent = devices.length
+      ? `Chat runs on ${running} of ${devices.length} online ${devices.length === 1 ? "device" : "devices"}.`
+      : "No device in this fleet is online.";
+    $("devices").replaceChildren(...devices.map(deviceRow));
+  } catch (error) {
+    $("summary").textContent = "";
+    showError(error);
+  }
+  $("connect").disabled = $("fleet").disabled = false;
+  updateSend();
+}
+
+function deviceRow(device) {
+  const row = document.createElement("li");
+  const label = row.appendChild(document.createElement("label"));
+  const box = label.appendChild(document.createElement("input"));
+  box.type = "checkbox";
+  box.checked = device.state === "running";
+  box.disabled = device.state !== "running";
+  box.addEventListener("change", updateSend);
+  const name = label.appendChild(document.createElement("span"));
+  name.className = "name";
+  name.textContent = $("fleet").value === "all" ? `${device.fleet} / ${device.name}` : device.name;
+  const state = label.appendChild(document.createElement("span"));
+  state.className = "state";
+  const words = { running: ["good", `Ready, ${device.detail}`], "not-running": ["", "Chat is not running"], unreachable: ["bad", device.detail] };
+  [state.className, state.textContent] = [`state ${words[device.state][0]}`, words[device.state][1]];
+  Object.assign(device, { box, status: state });
+  return row;
+}
+
+const chosen = () => devices.filter((device) => device.box?.checked);
+
+function drawPreview() {
+  const text = $("text").value.trim();
+  showPreview({ text, image: photo });
+  $("preview").alt = `On the display: ${photo ? "your image, " : ""}${text} from ${user}, over your fingerprint`;
+}
+onPhoto((error) => {
+  showError(error);
+  updateSend();
+  drawPreview();
+});
+
+let typing;
+$("text").addEventListener("input", () => {
+  updateSend();
+  clearTimeout(typing);
+  typing = setTimeout(drawPreview, 200);
+});
+
+function updateSend() {
+  const count = chosen().length;
+  $("speed-field").hidden = !chosen().some((device) => device.display);
+  $("send").disabled = !count || !($("text").value.trim() || photo);
+  $("send").textContent = count ? `Send to ${count} ${count === 1 ? "device" : "devices"}` : "Send";
+}
+$("fleet").addEventListener("change", connect);
+$("connect").addEventListener("click", connect);
+
+$("message").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  showError();
+  const targets = chosen();
+  for (const device of targets) [device.status.className, device.status.textContent] = ["state", "Sending…"];
+  $("send").disabled = true;
+  try {
+    const message = { text: $("text").value.trim(), speed: $("speed").value, image: photo };
+    const { results } = await api("/api/send", { ...message, devices: targets.map((device) => device.id) });
+    for (const device of targets) {
+      const result = results.find(({ id }) => id === device.id);
+      device.status.className = `state ${result?.sent ? "good" : "bad"}`;
+      device.status.textContent = result?.sent ? "Sent" : (result?.detail ?? "Not connected");
+    }
+  } catch (error) {
+    showError(error);
+  }
+  updateSend();
+});
+
+openSession().catch(showError);
+</script>
+</body>
+</html>

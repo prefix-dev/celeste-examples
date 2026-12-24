@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chat</title>
+<link rel="stylesheet" href="/style.css">
+<script src="/photo.js"></script>
+</head>
+<body>
+<main>
+  <header><h1 id="host">Chat</h1><span id="where" class="muted"></span></header>
+
+  <section id="error" class="card bad" role="alert" hidden></section>
+
+  <form id="message" class="card">
+    <label class="field" for="name">Your name</label>
+    <input id="name" type="text" maxlength="64" required autocomplete="nickname">
+    <label class="field" for="text" style="margin-top: 16px">Message</label>
+    <input id="text" type="text" maxlength="280" placeholder="I love you" required autocomplete="off">
+    <label class="field" for="photo" style="margin-top: 16px">Image</label>
+    <div class="row">
+      <input id="photo" type="file" accept="image/*">
+      <button id="remove-photo" type="button" hidden>Remove</button>
+    </div>
+    <img id="preview" width="600" height="400" alt="" hidden>
+    <div id="speed-field" hidden>
+      <label class="field" for="speed">Display refresh</label>
+      <select id="speed">
+        <option value="normal">Best colors, 20 seconds</option>
+        <option value="medium">Paler colors, 16 seconds</option>
+        <option value="fast">Palest colors, 11 seconds</option>
+      </select>
+    </div>
+    <button id="send" class="primary" style="margin-top: 16px">Send</button>
+  </form>
+
+  <section class="card">
+    <h2>Recent messages</h2>
+    <p id="empty" class="muted" style="margin: 14px 0 0">No messages since chat started.</p>
+    <ul id="messages"></ul>
+  </section>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+
+async function api(path, body) {
+  const response = await fetch(path, body && { method: "POST", body: JSON.stringify(body) }).catch(() => {
+    throw new Error("Chat does not answer. It may have stopped on the device.");
+  });
+  const answer = await response.json();
+  if (!response.ok) throw new Error(answer.error);
+  return answer;
+}
+
+function showError(error) {
+  $("error").textContent = error ? error.message : "";
+  $("error").hidden = !error;
+}
+
+function drawPreview() {
+  const [name, text] = [$("name").value.trim(), $("text").value.trim()];
+  $("preview").hidden = !name;
+  if (!name) return;
+  showPreview({ from: name, text, image: photo });
+  $("preview").alt = `On the display: ${photo ? "your image, " : ""}${text} from ${name}, over your fingerprint`;
+}
+onPhoto((error) => {
+  showError(error);
+  drawPreview();
+});
+
+let typing;
+for (const field of ["name", "text"]) {
+  $(field).addEventListener("input", () => {
+    clearTimeout(typing);
+    typing = setTimeout(drawPreview, 400);
+  });
+}
+
+let shown = "";
+async function showMessages() {
+  const { messages } = await api("/api/messages");
+  // Rebuilding an unchanged list would load its images again.
+  const ids = messages.map((message) => message.id).join();
+  if (ids === shown) return;
+  shown = ids;
+  $("empty").hidden = messages.length > 0;
+  $("messages").replaceChildren(...messages.reverse().map((message) => {
+    const row = document.createElement("li");
+    row.className = "message";
+    const text = row.appendChild(document.createElement("div"));
+    text.textContent = message.text;
+    if (message.image) {
+      const image = row.appendChild(document.createElement("img"));
+      image.src = `/images/${message.id}`;
+      image.alt = `Image from ${message.from}`;
+    }
+    const details = row.appendChild(document.createElement("div"));
+    details.className = "muted";
+    details.textContent = `${message.from}, ${new Date(message.at * 1000).toLocaleTimeString([], { timeStyle: "short" })}`;
+    return row;
+  }));
+}
+
+$("message").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  showError();
+  $("send").disabled = true;
+  try {
+    localStorage.setItem("name", $("name").value.trim());
+    const message = { text: $("text").value.trim(), from: $("name").value.trim(), speed: $("speed").value, image: photo };
+    await api("/api/messages", message);
+    $("text").value = "";
+    removePhoto();
+    await showMessages();
+  } catch (error) {
+    showError(error);
+  }
+  $("send").disabled = false;
+});
+
+async function start() {
+  const about = await api("/api/about");
+  $("host").textContent = document.title = `Chat on ${about.host}`;
+  $("where").textContent = about.display ? "Shown on its e-ink display" : "No display";
+  $("speed-field").hidden = !about.display;
+  if (about.problem) showError(new Error(about.problem));
+  $("name").value = localStorage.getItem("name") ?? "";
+  drawPreview();
+  await showMessages();
+  // Messages from others. One that fails is made up for by the next.
+  setInterval(() => document.hidden || showMessages().catch(() => {}), 5000);
+}
+start().catch(showError);
+</script>
+</body>
+</html>

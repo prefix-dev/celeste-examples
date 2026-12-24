@@ -1,0 +1,41 @@
+context:
+  version: "2.8.0"
+
+package:
+  name: inky
+  version: ${{ version }}
+
+source:
+  url: https://pypi.org/packages/source/i/inky/inky-${{ version }}.tar.gz
+  sha256: dc80a72ae0396d8c64c9a68000a43cd828382674b794cd52e4929c094b3f9020
+
+build:
+  number: 0
+  noarch: python
+  script:
+    env:
+      # The version comes from git tags, which the sdist does not have.
+      UV_DYNAMIC_VERSIONING_BYPASS: ${{ version }}
+    content: python -m pip install . -vv --no-deps --no-build-isolation
+
+requirements:
+  host:
+    - python 3.14.*
+    - pip
+    - hatchling
+    - hatch-fancy-pypi-readme
+    - hatch-requirements-txt
+    - uv-dynamic-versioning
+  run:
+    - python >=3.10
+    - gpiodevice >=0.1.0
+    - numpy
+    - pillow
+    - smbus2
+    - spidev
+
+about:
+  homepage: https://github.com/pimoroni/inky
+  license: MIT
+  license_file: LICENSE
+  summary: Python library for Pimoroni's Inky e-paper displays

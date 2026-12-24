@@ -1,0 +1,17 @@
+# Builds the conda packages conda-forge does not have, into ../channel. It is a workspace of its own
+# because the app's cannot be locked before these packages exist.
+[workspace]
+name = "eink-chat-recipes"
+channels = ["conda-forge"]
+platforms = ["osx-arm64", "linux-64", "linux-aarch64"]
+
+[dependencies]
+rattler-build = "*"
+
+[tasks]
+# Pure Python, so built with this computer's Python.
+build-noarch = "rattler-build build --recipe gpiodevice --recipe inky -c conda-forge --output-dir ../channel"
+# Compiled, so cross-compiled for the device. Its tests run only where they can: on linux-aarch64.
+build-spidev = "rattler-build build --recipe spidev -m variants.yaml --target-platform linux-aarch64 --test native -c conda-forge --output-dir ../channel"
+build = { depends-on = ["build-noarch", "build-spidev"] }
+upload = "rattler-build upload prefix --channel ruben-arts --skip-existing ../channel/noarch/*.conda ../channel/linux-aarch64/*.conda"
