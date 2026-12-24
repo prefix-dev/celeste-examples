@@ -55,7 +55,8 @@ The display flashes through its colors for 20 seconds before a message is there.
 You can bring that down to 11 seconds on the page, but the colors get paler, most of all blue and green.
 When more messages arrive in that time, it skips to the newest.
 
-The `ruben-arts` channel is private, so you need access to it and a login: `pixi auth login prefix.dev --oauth --oauth-scope channel:read`.
+The `ruben-arts` channel is private, so you need access to it and a login: `pixi auth login prefix.dev --oauth --oauth-scope channel:read --oauth-scope offline_access`.
+Without `offline_access` that login stops working after an hour.
 
 ## Chat with one device in Celeste
 
