@@ -12,8 +12,11 @@ Messages go through a port that Celeste forwards, so over an iroh connection tha
 The devices open no port on their network.
 
 Every sender has their own fingerprint as the background, drawn from their Celeste username.
-You can send an image too, with or without text.
+You can send an image too: take a photo with your webcam or phone, or choose a file.
+Add a filter to it, and your message becomes the caption.
 Your browser scales it to the display, and the device draws it with dots of its six colors.
+
+Browsers only allow the camera on a page with https or on your own computer, so through Celeste or a forwarded port.
 
 The display is a Pimoroni Inky Impression 4" with the six colors of E Ink Spectra 6, on a Raspberry Pi Zero 2 W.
 

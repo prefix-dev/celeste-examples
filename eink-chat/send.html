@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Fleet chat</title>
 <link rel="stylesheet" href="/style.css">
 <script src="/photo.js"></script>
@@ -25,7 +25,7 @@
     </p>
   </form>
 
-  <div id="chat" hidden>
+  <div id="chat" class="columns sidebar-first" hidden>
     <section class="card">
       <label class="field" for="fleet">Fleet</label>
       <div class="row">
@@ -37,14 +37,12 @@
     </section>
 
     <form id="message" class="card">
-      <label class="field" for="text">Message</label>
-      <input id="text" type="text" maxlength="280" value="I love you" required autocomplete="off">
-      <label class="field" for="photo" style="margin-top: 16px">Image</label>
-      <div class="row">
-        <input id="photo" type="file" accept="image/*">
-        <button id="remove-photo" type="button" hidden>Remove</button>
+      <div class="screen"><img id="preview" width="600" height="400" alt=""></div>
+      <div>
+        <label class="field" for="text">Message</label>
+        <input id="text" type="text" maxlength="280" value="I love you" required autocomplete="off">
       </div>
-      <img id="preview" width="600" height="400" alt="">
+      <div id="photo-picker"></div>
       <div id="speed-field" hidden>
         <label class="field" for="speed">Display refresh</label>
         <select id="speed">

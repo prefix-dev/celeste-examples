@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Chat</title>
 <link rel="stylesheet" href="/style.css">
 <script src="/photo.js"></script>
@@ -13,17 +13,21 @@
 
   <section id="error" class="card bad" role="alert" hidden></section>
 
+  <div class="columns">
   <form id="message" class="card">
-    <label class="field" for="name">Your name</label>
-    <input id="name" type="text" maxlength="64" required autocomplete="nickname">
-    <label class="field" for="text" style="margin-top: 16px">Message</label>
-    <input id="text" type="text" maxlength="280" placeholder="I love you" required autocomplete="off">
-    <label class="field" for="photo" style="margin-top: 16px">Image</label>
-    <div class="row">
-      <input id="photo" type="file" accept="image/*">
-      <button id="remove-photo" type="button" hidden>Remove</button>
+    <div class="screen">
+      <p id="no-preview" class="muted">Enter your name to see your message on the display.</p>
+      <img id="preview" width="600" height="400" alt="" hidden>
     </div>
-    <img id="preview" width="600" height="400" alt="" hidden>
+    <div>
+      <label class="field" for="name">Your name</label>
+      <input id="name" type="text" maxlength="64" required autocomplete="nickname">
+    </div>
+    <div>
+      <label class="field" for="text">Message</label>
+      <input id="text" type="text" maxlength="280" placeholder="I love you" required autocomplete="off">
+    </div>
+    <div id="photo-picker"></div>
     <div id="speed-field" hidden>
       <label class="field" for="speed">Display refresh</label>
       <select id="speed">
@@ -32,7 +36,7 @@
         <option value="fast">Palest colors, 11 seconds</option>
       </select>
     </div>
-    <button id="send" class="primary" style="margin-top: 16px">Send</button>
+    <button id="send" class="primary">Send</button>
   </form>
 
   <section class="card">
@@ -40,6 +44,7 @@
     <p id="empty" class="muted" style="margin: 14px 0 0">No messages since chat started.</p>
     <ul id="messages"></ul>
   </section>
+  </div>
 </main>
 
 <script>
@@ -62,6 +67,7 @@ function showError(error) {
 function drawPreview() {
   const [name, text] = [$("name").value.trim(), $("text").value.trim()];
   $("preview").hidden = !name;
+  $("no-preview").hidden = Boolean(name);
   if (!name) return;
   showPreview({ from: name, text, image: photo });
   $("preview").alt = `On the display: ${photo ? "your image, " : ""}${text} from ${name}, over your fingerprint`;
@@ -114,6 +120,7 @@ $("message").addEventListener("submit", async (event) => {
     await api("/api/messages", message);
     $("text").value = "";
     removePhoto();
+    drawPreview();
     await showMessages();
   } catch (error) {
     showError(error);
