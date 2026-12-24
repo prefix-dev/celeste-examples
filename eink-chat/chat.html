@@ -41,7 +41,7 @@
 
   <section class="card">
     <h2>Recent messages</h2>
-    <p id="empty" class="muted" style="margin: 14px 0 0">No messages since chat started.</p>
+    <p id="empty" class="muted" style="margin: 14px 0 0">No messages yet.</p>
     <ul id="messages"></ul>
   </section>
   </div>
@@ -83,6 +83,13 @@ for (const field of ["name", "text"]) {
     clearTimeout(typing);
     typing = setTimeout(drawPreview, 400);
   });
+}
+
+// Only the time for today, because messages stay after a restart.
+function when(seconds) {
+  const date = new Date(seconds * 1000);
+  const today = date.toDateString() === new Date().toDateString();
+  return date.toLocaleString([], today ? { timeStyle: "short" } : { dateStyle: "medium", timeStyle: "short" });
 }
 
 // A button that does `action` with a message on the device.
@@ -135,7 +142,7 @@ async function showMessages() {
     }
     const details = row.appendChild(document.createElement("div"));
     details.className = "muted";
-    details.textContent = `${message.from}, ${new Date(message.at * 1000).toLocaleTimeString([], { timeStyle: "short" })}`;
+    details.textContent = `${message.from}, ${when(message.at)}`;
     const actions = row.appendChild(document.createElement("div"));
     actions.className = "message-actions";
     if (hasDisplay) actions.append(messageButton(message, "Show again", "show", confirmShown));
