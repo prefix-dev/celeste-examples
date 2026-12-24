@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Chat</title>
 <link rel="stylesheet" href="/style.css">
+<script src="/photo.js"></script>
 </head>
 <body>
 <main>
@@ -17,6 +18,11 @@
     <input id="name" type="text" maxlength="64" required autocomplete="nickname">
     <label class="field" for="text" style="margin-top: 16px">Message</label>
     <input id="text" type="text" maxlength="280" placeholder="I love you" required autocomplete="off">
+    <label class="field" for="photo" style="margin-top: 16px">Image</label>
+    <div class="row">
+      <input id="photo" type="file" accept="image/*">
+      <button id="remove-photo" type="button" hidden>Remove</button>
+    </div>
     <img id="preview" width="600" height="400" alt="" hidden>
     <div id="speed-field" hidden>
       <label class="field" for="speed">Display refresh</label>
@@ -57,9 +63,13 @@ function drawPreview() {
   const [name, text] = [$("name").value.trim(), $("text").value.trim()];
   $("preview").hidden = !name;
   if (!name) return;
-  $("preview").src = `/preview.png?${new URLSearchParams({ from: name, text })}`;
-  $("preview").alt = `On the display: ${text} from ${name}, over your fingerprint`;
+  showPreview({ from: name, text, image: photo });
+  $("preview").alt = `On the display: ${photo ? "your image, " : ""}${text} from ${name}, over your fingerprint`;
 }
+onPhoto((error) => {
+  showError(error);
+  drawPreview();
+});
 
 let typing;
 for (const field of ["name", "text"]) {
@@ -69,14 +79,24 @@ for (const field of ["name", "text"]) {
   });
 }
 
+let shown = "";
 async function showMessages() {
   const { messages } = await api("/api/messages");
+  // Rebuilding an unchanged list would load its images again.
+  const ids = messages.map((message) => message.id).join();
+  if (ids === shown) return;
+  shown = ids;
   $("empty").hidden = messages.length > 0;
   $("messages").replaceChildren(...messages.reverse().map((message) => {
     const row = document.createElement("li");
     row.className = "message";
     const text = row.appendChild(document.createElement("div"));
     text.textContent = message.text;
+    if (message.image) {
+      const image = row.appendChild(document.createElement("img"));
+      image.src = `/images/${message.id}`;
+      image.alt = `Image from ${message.from}`;
+    }
     const details = row.appendChild(document.createElement("div"));
     details.className = "muted";
     details.textContent = `${message.from}, ${new Date(message.at * 1000).toLocaleTimeString([], { timeStyle: "short" })}`;
@@ -90,8 +110,10 @@ $("message").addEventListener("submit", async (event) => {
   $("send").disabled = true;
   try {
     localStorage.setItem("name", $("name").value.trim());
-    await api("/api/messages", { text: $("text").value.trim(), from: $("name").value.trim(), speed: $("speed").value });
+    const message = { text: $("text").value.trim(), from: $("name").value.trim(), speed: $("speed").value, image: photo };
+    await api("/api/messages", message);
     $("text").value = "";
+    removePhoto();
     await showMessages();
   } catch (error) {
     showError(error);

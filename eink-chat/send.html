@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Fleet chat</title>
 <link rel="stylesheet" href="/style.css">
+<script src="/photo.js"></script>
 </head>
 <body>
 <main>
@@ -38,6 +39,11 @@
     <form id="message" class="card">
       <label class="field" for="text">Message</label>
       <input id="text" type="text" maxlength="280" value="I love you" required autocomplete="off">
+      <label class="field" for="photo" style="margin-top: 16px">Image</label>
+      <div class="row">
+        <input id="photo" type="file" accept="image/*">
+        <button id="remove-photo" type="button" hidden>Remove</button>
+      </div>
       <img id="preview" width="600" height="400" alt="">
       <div id="speed-field" hidden>
         <label class="field" for="speed">Display refresh</label>
@@ -155,9 +161,14 @@ const chosen = () => devices.filter((device) => device.box?.checked);
 
 function drawPreview() {
   const text = $("text").value.trim();
-  $("preview").src = `/preview.png?${new URLSearchParams({ text })}`;
-  $("preview").alt = `On the display: ${text} from ${user}, over your fingerprint`;
+  showPreview({ text, image: photo });
+  $("preview").alt = `On the display: ${photo ? "your image, " : ""}${text} from ${user}, over your fingerprint`;
 }
+onPhoto((error) => {
+  showError(error);
+  updateSend();
+  drawPreview();
+});
 
 let typing;
 $("text").addEventListener("input", () => {
@@ -169,7 +180,7 @@ $("text").addEventListener("input", () => {
 function updateSend() {
   const count = chosen().length;
   $("speed-field").hidden = !chosen().some((device) => device.display);
-  $("send").disabled = !count || !$("text").value.trim();
+  $("send").disabled = !count || !($("text").value.trim() || photo);
   $("send").textContent = count ? `Send to ${count} ${count === 1 ? "device" : "devices"}` : "Send";
 }
 $("fleet").addEventListener("change", connect);
@@ -182,7 +193,8 @@ $("message").addEventListener("submit", async (event) => {
   for (const device of targets) [device.status.className, device.status.textContent] = ["state", "Sending…"];
   $("send").disabled = true;
   try {
-    const { results } = await api("/api/send", { text: $("text").value.trim(), speed: $("speed").value, devices: targets.map((device) => device.id) });
+    const message = { text: $("text").value.trim(), speed: $("speed").value, image: photo };
+    const { results } = await api("/api/send", { ...message, devices: targets.map((device) => device.id) });
     for (const device of targets) {
       const result = results.find(({ id }) => id === device.id);
       device.status.className = `state ${result?.sent ? "good" : "bad"}`;

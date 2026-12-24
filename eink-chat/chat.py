@@ -6,29 +6,38 @@ the task's Ports tab in Celeste, or from send.py.
 """
 
 import argparse
+import base64
 import io
 import json
 import queue
+import secrets
 import socket
 import threading
 import time
 from collections import deque
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import urlsplit
 
-from display import SPEEDS, is_available, render, show
+from PIL import Image
+
+from display import SPEEDS, decode_photo, is_available, render, show
 
 PORT = 8377  # Also in pixi.toml.
-MAX_BODY = 4096
+MAX_BODY = 1_000_000  # Mostly the image, a JPEG that fits the display.
 MAX_TEXT = 280
 MAX_SENDER = 64
 DISPLAY_OFF = "The display is off, as after every reboot. Turn it on from your computer: pixi run setup-device <device>"
 
-FILES = {"/": ("chat.html", "text/html; charset=utf-8"), "/style.css": ("style.css", "text/css; charset=utf-8")}
+FILES = {
+    "/": ("chat.html", "text/html; charset=utf-8"),
+    "/style.css": ("style.css", "text/css; charset=utf-8"),
+    "/photo.js": ("photo.js", "text/javascript; charset=utf-8"),
+}
 
-to_display: queue.SimpleQueue[tuple[str, str, str]] = queue.SimpleQueue()
+to_display: queue.SimpleQueue[tuple[str, str, Image.Image | None, str]] = queue.SimpleQueue()
 recent: deque[dict] = deque(maxlen=50)
+images: dict[str, bytes] = {}  # The JPEGs of the recent messages that have one, by message id.
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -44,8 +53,8 @@ class Handler(BaseHTTPRequestHandler):
             self.reply_json(200, about)
         elif url.path == "/api/messages":
             self.reply_json(200, {"messages": list(recent)})
-        elif url.path == "/preview.png":
-            self.preview(parse_qs(url.query))
+        elif image := images.get(url.path.removeprefix("/images/")):
+            self.reply(200, image, "image/jpeg")
         else:
             self.reply_json(404, {"error": "not found"})
 
@@ -53,15 +62,8 @@ class Handler(BaseHTTPRequestHandler):
         """Why messages cannot be shown now."""
         return DISPLAY_OFF if self.has_display and not is_available() else None
 
-    def preview(self, query: dict[str, list[str]]) -> None:
-        """The message as the display shows it."""
-        text, sender = query.get("text", [""])[0][:MAX_TEXT], query.get("from", [""])[0][:MAX_SENDER]
-        png = io.BytesIO()
-        render(text, sender).save(png, "PNG")
-        self.reply(200, png.getvalue(), "image/png")
-
     def do_POST(self) -> None:
-        if self.path != "/api/messages":
+        if self.path not in ("/api/messages", "/preview.png"):
             self.reply_json(404, {"error": "not found"})
             return
         # Other websites can post to a port forwarded to your computer. Celeste puts the page's own
@@ -76,21 +78,32 @@ class Handler(BaseHTTPRequestHandler):
             if not 0 < length <= MAX_BODY:
                 raise ValueError(f"a message is 1 to {MAX_BODY} bytes")
             message = json.loads(self.rfile.read(length))
-            text, sender = clean(message["text"], MAX_TEXT), clean(message["from"], MAX_SENDER)
+            preview = self.path == "/preview.png"
+            encoded = message.get("image")
+            photo = None if encoded is None else decode_photo(encoded)
+            # An image needs no text, and a preview shows a message that is not finished.
+            text = clean(message["text"], MAX_TEXT, may_be_empty=preview or photo is not None)
+            sender = clean(message["from"], MAX_SENDER, may_be_empty=preview)
             speed = message.get("speed", SPEEDS[0])
             if speed not in SPEEDS:
                 raise ValueError(f"speed is one of {', '.join(SPEEDS)}")
         except (ValueError, KeyError, TypeError) as error:
             self.reply_json(400, {"error": f"not a message: {error}"})
             return
+        if preview:
+            # The message as the display shows it.
+            png = io.BytesIO()
+            render(text, sender, photo).save(png, "PNG")
+            self.reply(200, png.getvalue(), "image/png")
+            return
         if problem := self.problem():
             print(f"Refused a message from {sender}. {problem}")
             self.reply_json(503, {"error": problem})
             return
-        print(f"{sender}: {text}")
-        recent.append({"text": text, "from": sender, "at": time.time()})
+        print(f"{sender}: {'[image] ' if photo else ''}{text}")
+        remember({"text": text, "from": sender, "at": time.time()}, encoded)
         if self.has_display:
-            to_display.put((text, sender, speed))
+            to_display.put((text, sender, photo, speed))
         self.reply_json(200, {"received": True})
 
     def reply_json(self, status: int, body: dict) -> None:
@@ -107,23 +120,33 @@ class Handler(BaseHTTPRequestHandler):
         """Keeps the task's log to the messages."""
 
 
-def clean(value: object, longest: int) -> str:
+def remember(message: dict, encoded: str | None) -> None:
+    message_id = secrets.token_hex(8)
+    if encoded:
+        images[message_id] = base64.b64decode(encoded)
+    recent.append({"id": message_id, "image": encoded is not None, **message})
+    kept = {message["id"] for message in list(recent)}
+    for forgotten in [key for key in list(images) if key not in kept]:
+        images.pop(forgotten, None)
+
+
+def clean(value: object, longest: int, may_be_empty: bool) -> str:
     if not isinstance(value, str):
         raise TypeError("text and from are strings")
     # One line without control characters, so a message cannot write to the terminal reading the log.
     value = "".join(c if c.isprintable() else " " for c in value).strip()
-    if not 0 < len(value) <= longest:
+    if not value and not may_be_empty or len(value) > longest:
         raise ValueError(f"expected 1 to {longest} characters")
     return value
 
 
 def show_messages() -> None:
     while True:
-        text, sender, speed = to_display.get()
+        text, sender, photo, speed = to_display.get()
         # A refresh is slow, so skip to the newest of what arrived meanwhile.
         while not to_display.empty():
-            text, sender, speed = to_display.get()
-        show(render(text, sender), speed)
+            text, sender, photo, speed = to_display.get()
+        show(render(text, sender, photo), speed)
 
 
 if __name__ == "__main__":

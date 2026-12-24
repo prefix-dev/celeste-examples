@@ -5,13 +5,15 @@ same print.
 """
 
 import argparse
+import base64
+import io
 import math
 import os
 import random
 import time
 
 import numpy as np
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFont, UnidentifiedImageError
 
 # The slowest has the best colors; faster ones are paler, most of all in blue and green.
 SPEEDS = ("normal", "medium", "fast")
@@ -30,6 +32,17 @@ YELLOW = (255, 255, 0)
 RED = (255, 0, 0)
 BLUE = (0, 0, 255)
 GREEN = (0, 255, 0)
+
+# What each ink counts as when a photo is turned into dots of them: halfway between the pure color
+# and what the panel really shows, which is what inky does for photos.
+PHOTO_INKS = {
+    BLACK: (0, 0, 0),
+    WHITE: (208, 209, 210),
+    YELLOW: (231, 222, 35),
+    RED: (205, 36, 37),
+    BLUE: (30, 29, 174),
+    GREEN: (29, 173, 35),
+}
 
 
 def fingerprint(name: str) -> Image.Image:
@@ -121,9 +134,50 @@ def draw_text(image: Image.Image, text: str, box: tuple[int, int, int, int], lar
         image.paste(ink, mask=mask.point(lambda value: 255 if value > 127 else 0))
 
 
-def render(text: str, sender: str) -> Image.Image:
+def decode_photo(encoded: str) -> Image.Image:
+    """The photo of a message: a JPEG in base64, that the page scaled to fit the display."""
+    try:
+        photo = Image.open(io.BytesIO(base64.b64decode(encoded, validate=True)), formats=["JPEG"])
+        # Before decoding, because a small file can hold a huge image.
+        if photo.width > SIZE[0] or photo.height > SIZE[1]:
+            raise ValueError(f"an image is at most {SIZE[0]}x{SIZE[1]}")
+        return photo.convert("RGB")
+    except UnidentifiedImageError:
+        raise ValueError("the image is not a JPEG") from None
+    except Image.DecompressionBombError:
+        raise ValueError(f"an image is at most {SIZE[0]}x{SIZE[1]}") from None
+    except OSError as error:
+        raise ValueError(f"the image is damaged: {error}") from None
+
+
+def dither(photo: Image.Image) -> Image.Image:
+    """The photo as dots of the six inks."""
+
+    def palette(colors) -> list[int]:
+        return [channel for color in colors for channel in color] + [0] * 3 * (256 - len(PHOTO_INKS))
+
+    inks = Image.new("P", (1, 1))
+    inks.putpalette(palette(PHOTO_INKS.values()))
+    dots = photo.quantize(palette=inks, dither=Image.Dither.FLOYDSTEINBERG)
+    dots.putpalette(palette(PHOTO_INKS))
+    return dots.convert("RGB")
+
+
+def render(text: str, sender: str, photo: Image.Image | None = None) -> Image.Image:
     width, height = SIZE
     image = fingerprint(sender)
+    if photo:
+        left, top = (width - photo.width) // 2, (height - photo.height) // 2
+        frame = (left - 6, top - 6, left + photo.width + 5, top + photo.height + 5)
+        ImageDraw.Draw(image).rectangle(frame, WHITE)
+        image.paste(dither(photo), (left, top))
+        # A caption at the bottom, only as high as it needs to be.
+        if text:
+            font, lines = layout(text, width - 2 * MARGIN, 120, 40)
+            top = 345 - math.ceil(len(lines) * font.size * LEADING)
+            draw_text(image, text, (MARGIN, top, width - MARGIN, 345), 40)
+        draw_text(image, f"from {sender}", (MARGIN, 352, width - MARGIN, 392), 28)
+        return image
     draw_text(image, text, (MARGIN, MARGIN, width - MARGIN, 285), 96)
     draw_text(image, f"from {sender}", (MARGIN, 300, width - MARGIN, height - MARGIN), 40)
     return image

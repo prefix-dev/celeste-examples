@@ -44,7 +44,7 @@ entrypoint = "chat"
 restart = "on-failure"
 
 [tool.celeste.files]
-include = ["chat.py", "chat.html", "style.css", "display.py"]
+include = ["chat.py", "chat.html", "style.css", "photo.js", "display.py"]
 
 # The chat page. Only reachable through Celeste, which checks who may: from the task's Ports tab, or
 # with `celeste workspace port-forward`.

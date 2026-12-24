@@ -20,7 +20,7 @@ from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from display import render
+from display import decode_photo, render
 
 WORKSPACE = "eink-chat"
 TASK = "chat"
@@ -28,8 +28,11 @@ PORT_NAME = "messages"
 SERVER = "https://celeste.beta.prefix.dev"
 CONNECT_TIMEOUT = 30
 
-PAGE = Path(__file__).with_name("send.html")
-STYLE = Path(__file__).with_name("style.css")
+FILES = {
+    "/": ("send.html", "text/html; charset=utf-8"),
+    "/style.css": ("style.css", "text/css; charset=utf-8"),
+    "/photo.js": ("photo.js", "text/javascript; charset=utf-8"),
+}
 SIGN_IN_PAGE = re.compile(r"https://[^\s\x1b]+")
 # A bare address or part of a link, depending on the version of the CLI.
 FORWARD_ADDRESS = re.compile(r"127\.0\.0\.1:\d+")
@@ -199,18 +202,18 @@ class Chat:
             list(self.pool.map(Device.connect, self.devices))
             return {"devices": [device.as_json() for device in self.devices]}
 
-    def send(self, text: str, speed: str, device_ids: list[str]) -> dict:
+    def send(self, text: str, speed: str, image: str | None, device_ids: list[str]) -> dict:
         if self.user is None:
             raise ValueError("sign in first")
-        message = {"text": text, "from": self.user, "speed": speed}
+        message = {"text": text, "from": self.user, "speed": speed, "image": image}
         with self.lock:
             chosen = [d for d in self.devices if d.id in device_ids and d.state == "running"]
             return {"results": list(self.pool.map(lambda device: device.send(message), chosen))}
 
-    def preview(self, text: str) -> bytes:
+    def preview(self, text: str, image: str | None) -> bytes:
         """The message as a display shows it, as a PNG."""
         png = io.BytesIO()
-        render(text, self.user or "").save(png, "PNG")
+        render(text, self.user or "", image and decode_photo(image)).save(png, "PNG")
         return png.getvalue()
 
     def disconnect(self) -> None:
@@ -241,13 +244,9 @@ class Handler(BaseHTTPRequestHandler):
         if not self.from_this_page():
             return
         url = urllib.parse.urlsplit(self.path)
-        if url.path == "/":
-            self.reply(200, PAGE.read_bytes(), "text/html; charset=utf-8")
-        elif url.path == "/style.css":
-            self.reply(200, STYLE.read_bytes(), "text/css; charset=utf-8")
-        elif url.path == "/preview.png":
-            text = urllib.parse.parse_qs(url.query).get("text", [""])[0]
-            self.reply(200, self.chat.preview(text), "image/png")
+        if url.path in FILES:
+            name, content_type = FILES[url.path]
+            self.reply(200, Path(__file__).with_name(name).read_bytes(), content_type)
         elif url.path == "/api/session":
             self.answer(self.chat.session)
         else:
@@ -260,9 +259,11 @@ class Handler(BaseHTTPRequestHandler):
         actions = {
             "/api/login": lambda: self.chat.login(body["server"]),
             "/api/connect": lambda: self.chat.connect(body["fleet"]),
-            "/api/send": lambda: self.chat.send(body["text"], body["speed"], body["devices"]),
+            "/api/send": lambda: self.chat.send(body["text"], body["speed"], body["image"], body["devices"]),
         }
-        if action := actions.get(self.path):
+        if self.path == "/preview.png":
+            self.reply(200, self.chat.preview(body["text"], body["image"]), "image/png")
+        elif action := actions.get(self.path):
             self.answer(action)
         else:
             self.reply_json(404, {"error": "not found"})
