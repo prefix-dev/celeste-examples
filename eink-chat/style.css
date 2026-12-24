@@ -62,6 +62,9 @@ li.message { padding: 12px 0; overflow-wrap: anywhere; }
 li.message:last-child { padding-bottom: 0; }
 li.message img { display: block; max-width: 100%; max-height: 240px; margin: 6px 0; border-radius: 10px; }
 
+.message-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.message-actions button { font-size: 14px; padding: 6px 12px; }
+
 .screen {
   display: grid; place-items: center; aspect-ratio: 3 / 2; overflow: hidden;
   background: var(--page); border: 1px solid var(--line); border-radius: 10px;

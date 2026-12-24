@@ -85,6 +85,36 @@ for (const field of ["name", "text"]) {
   });
 }
 
+// A button that does `action` with a message on the device.
+function messageButton(message, label, action, done) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.textContent = label;
+  button.setAttribute("aria-label", `${label}: ${message.text || "image"} from ${message.from}`);
+  button.addEventListener("click", async () => {
+    showError();
+    button.disabled = true;
+    try {
+      await api(`/api/messages/${message.id}/${action}`, { speed: $("speed").value });
+      await done(button);
+    } catch (error) {
+      showError(error);
+      $("error").scrollIntoView({ block: "center" });
+      // Someone else may have removed it.
+      showMessages().catch(() => {});
+    }
+    button.disabled = false;
+  });
+  return button;
+}
+
+let hasDisplay = false;
+async function confirmShown(button) {
+  button.textContent = "On its way";
+  await new Promise((done) => setTimeout(done, 3000));
+  button.textContent = "Show again";
+}
+
 let shown = "";
 async function showMessages() {
   const { messages } = await api("/api/messages");
@@ -106,6 +136,10 @@ async function showMessages() {
     const details = row.appendChild(document.createElement("div"));
     details.className = "muted";
     details.textContent = `${message.from}, ${new Date(message.at * 1000).toLocaleTimeString([], { timeStyle: "short" })}`;
+    const actions = row.appendChild(document.createElement("div"));
+    actions.className = "message-actions";
+    if (hasDisplay) actions.append(messageButton(message, "Show again", "show", confirmShown));
+    actions.append(messageButton(message, "Remove", "remove", showMessages));
     return row;
   }));
 }
@@ -133,6 +167,7 @@ async function start() {
   $("host").textContent = document.title = `Chat on ${about.host}`;
   $("where").textContent = about.display ? "Shown on its e-ink display" : "No display";
   $("speed-field").hidden = !about.display;
+  hasDisplay = about.display;
   if (about.problem) showError(new Error(about.problem));
   $("name").value = localStorage.getItem("name") ?? "";
   drawPreview();
