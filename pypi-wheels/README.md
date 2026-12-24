@@ -6,7 +6,7 @@ wheels come from PyPI: `orjson` parses the scan using native code for the device
 
 ## Run it
 
-Use a Celeste CLI and daemon with PyPI wheel support. From this directory, run:
+Use Celeste 0.20.1 or newer on both your computer and the device. From this directory, run:
 
 ```sh
 celeste run --device <device>

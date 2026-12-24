@@ -19,7 +19,7 @@ Install the `celeste` CLI:
 
 ```sh
 pixi auth login prefix.dev --oauth --oauth-scope channel:read
-pixi global install -c https://prefix.dev/prefix-os/experimental celeste
+pixi global install -c https://prefix.dev/prefix-dev/celeste celeste
 ```
 
 Then run an example:
