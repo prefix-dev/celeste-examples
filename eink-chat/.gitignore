@@ -6,5 +6,7 @@ __pycache__/
 channel/
 # Compiled by `pixi run setup-device`
 *.dtbo
+# The recent messages of `pixi run chat`
+messages.db*
 # Written by `pixi run preview`
 preview.png

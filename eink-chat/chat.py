@@ -13,9 +13,11 @@ import queue
 import re
 import secrets
 import socket
+import sqlite3
 import threading
 import time
-from collections import deque
+from collections.abc import Iterator
+from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -28,6 +30,9 @@ PORT = 8377  # Also in pixi.toml.
 MAX_BODY = 1_000_000  # Mostly the image, a JPEG that fits the display.
 MAX_TEXT = 280
 MAX_SENDER = 64
+MAX_MESSAGES = 50
+# Next to the code, the only place on the device where a task may keep files.
+DATABASE = Path(__file__).with_name("messages.db")
 DISPLAY_OFF = "The display is off, as after every reboot. Turn it on from your computer: pixi run setup-device <device>"
 GONE = "That message is no longer there."
 
@@ -38,8 +43,6 @@ FILES = {
 }
 
 to_display: queue.SimpleQueue[tuple[str, str, Image.Image | None, str]] = queue.SimpleQueue()
-recent: deque[dict] = deque(maxlen=50)
-images: dict[str, bytes] = {}  # The JPEGs of the recent messages that have one, by message id.
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -54,9 +57,9 @@ class Handler(BaseHTTPRequestHandler):
             about = {"host": socket.gethostname(), "display": self.has_display, "problem": self.problem()}
             self.reply_json(200, about)
         elif url.path == "/api/messages":
-            self.reply_json(200, {"messages": list(recent)})
-        elif image := images.get(url.path.removeprefix("/images/")):
-            self.reply(200, image, "image/jpeg")
+            self.reply_json(200, {"messages": recent_messages()})
+        elif (message := find(url.path.removeprefix("/images/"))) and message["image"]:
+            self.reply(200, message["image"], "image/jpeg")
         else:
             self.reply_json(404, {"error": "not found"})
 
@@ -111,14 +114,12 @@ class Handler(BaseHTTPRequestHandler):
             self.reply_json(503, {"error": problem})
             return
         print(f"{sender}: {'[image] ' if photo else ''}{text}")
-        remember({"text": text, "from": sender, "at": time.time()}, encoded)
+        remember(text, sender, encoded)
         if self.has_display:
             to_display.put((text, sender, photo, speed))
         self.reply_json(200, {"received": True})
 
     def show_again(self, message_id: str, speed: str) -> None:
-        # Before looking for the message, which someone else can remove meanwhile.
-        image = images.get(message_id)
         message = find(message_id)
         if message is None:
             self.reply_json(404, {"error": GONE})
@@ -127,19 +128,19 @@ class Handler(BaseHTTPRequestHandler):
         elif problem := self.problem():
             self.reply_json(503, {"error": problem})
         else:
-            photo = image and decode_photo(base64.b64encode(image).decode())
-            print(f"Showing the message from {message['from']} again.")
-            to_display.put((message["text"], message["from"], photo, speed))
+            image = message["image"]
+            photo = decode_photo(base64.b64encode(image).decode()) if image else None
+            print(f"Showing the message from {message['sender']} again.")
+            to_display.put((message["text"], message["sender"], photo, speed))
             self.reply_json(200, {"shown": True})
 
     def remove(self, message_id: str) -> None:
-        try:
-            recent.remove(find(message_id))
-        except ValueError:
+        with database() as db:
+            removed = db.execute("DELETE FROM messages WHERE id = ?", (message_id,)).rowcount
+        if removed:
+            self.reply_json(200, {"removed": True})
+        else:
             self.reply_json(404, {"error": GONE})
-            return
-        images.pop(message_id, None)
-        self.reply_json(200, {"removed": True})
 
     def reply_json(self, status: int, body: dict) -> None:
         self.reply(status, json.dumps(body).encode(), "application/json")
@@ -155,18 +156,54 @@ class Handler(BaseHTTPRequestHandler):
         """Keeps the task's log to the messages."""
 
 
-def find(message_id: str) -> dict | None:
-    return next((message for message in list(recent) if message["id"] == message_id), None)
+@contextmanager
+def database() -> Iterator[sqlite3.Connection]:
+    """The recent messages, in a transaction. Every request has a thread, so also its own connection."""
+    db = sqlite3.connect(DATABASE)
+    db.row_factory = sqlite3.Row
+    try:
+        # Overwrites what is deleted, so a removed photo is really gone from the file.
+        db.execute("PRAGMA secure_delete = ON")
+        with db:
+            yield db
+    finally:
+        db.close()
 
 
-def remember(message: dict, encoded: str | None) -> None:
-    message_id = secrets.token_hex(8)
-    if encoded:
-        images[message_id] = base64.b64decode(encoded)
-    recent.append({"id": message_id, "image": encoded is not None, **message})
-    kept = {message["id"] for message in list(recent)}
-    for forgotten in [key for key in list(images) if key not in kept]:
-        images.pop(forgotten, None)
+def create_table() -> None:
+    with database() as db:
+        db.execute(
+            "CREATE TABLE IF NOT EXISTS messages"
+            " (number INTEGER PRIMARY KEY, id TEXT UNIQUE, text TEXT, sender TEXT, at REAL, image BLOB)"
+        )
+
+
+def recent_messages() -> list[dict]:
+    """The oldest first, with only whether there is an image."""
+    with database() as db:
+        rows = db.execute("SELECT id, text, sender, at, image IS NOT NULL AS image FROM messages ORDER BY number")
+        return [
+            {"id": row["id"], "text": row["text"], "from": row["sender"], "at": row["at"], "image": bool(row["image"])}
+            for row in rows
+        ]
+
+
+def find(message_id: str) -> sqlite3.Row | None:
+    with database() as db:
+        return db.execute("SELECT text, sender, image FROM messages WHERE id = ?", (message_id,)).fetchone()
+
+
+def remember(text: str, sender: str, encoded: str | None) -> None:
+    image = base64.b64decode(encoded) if encoded else None
+    with database() as db:
+        db.execute(
+            "INSERT INTO messages (id, text, sender, at, image) VALUES (?, ?, ?, ?, ?)",
+            (secrets.token_hex(8), text, sender, time.time(), image),
+        )
+        db.execute(
+            "DELETE FROM messages WHERE number NOT IN (SELECT number FROM messages ORDER BY number DESC LIMIT ?)",
+            (MAX_MESSAGES,),
+        )
 
 
 def clean(value: object, longest: int, may_be_empty: bool) -> str:
@@ -193,6 +230,7 @@ if __name__ == "__main__":
     parser.add_argument("--display", action="store_true", help='show messages on an Inky Impression 4"')
     args = parser.parse_args()
 
+    create_table()
     Handler.has_display = args.display
     server = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
     print(f"Waiting for messages, {'shown on the display' if args.display else 'printed here'}.")

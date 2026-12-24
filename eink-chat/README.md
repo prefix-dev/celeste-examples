@@ -68,9 +68,12 @@ Without `offline_access` that login stops working after an hour.
 Open the device in Celeste, go to the `chat` task run and its Ports tab, and click **Open messages**.
 You need the operator role, and the fleet needs the feature "Open ports in the browser".
 
-The page also shows the last 50 messages since `chat` started.
+The page also shows the last 50 messages.
 You can show one of them on the display again, or remove it from the list.
 Removing it doesn't change what is on the display.
+
+The messages and their images are in `messages.db` on the device, so they're still there after a crash or after `--restart-task`.
+Starting `chat` while nothing runs in the workspace, or with `--replace`, gives it a fresh folder, and that deletes them.
 
 If your fleet doesn't have "Open ports in the browser", forward the port to your computer and open the address it prints:
 
