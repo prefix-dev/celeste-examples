@@ -1,0 +1,43 @@
+:root {
+  color-scheme: light dark;
+  --text: light-dark(#1c1b1a, #f0eeeb);
+  --muted: light-dark(#6d6a66, #a29e98);
+  --page: light-dark(#f6f4f1, #191817);
+  --card: light-dark(#ffffff, #242321);
+  --line: light-dark(#e2ded8, #3a3835);
+  --accent: light-dark(#3a4fc4, #93a4ff);
+  --on-accent: light-dark(#ffffff, #10173d);
+  --bad: light-dark(#b3401b, #f39a78);
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--page); color: var(--text); font: 16px/1.5 system-ui, sans-serif; }
+main { max-width: 660px; margin: 0 auto; padding: 40px 20px; }
+header { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
+h1 { font-size: 24px; margin: 0; }
+p { margin: 12px 0 0; }
+.muted { color: var(--muted); font-size: 14px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 20px; margin-bottom: 16px; }
+.bad { color: var(--bad); border-color: var(--bad); white-space: pre-line; overflow-wrap: anywhere; }
+.row { display: flex; flex-wrap: wrap; gap: 10px; }
+.row > :first-child { flex: 1; min-width: 180px; }
+.pair { margin: 16px 0; }
+.pair > * { flex: 1; min-width: 180px; }
+.field { display: block; font-size: 14px; font-weight: 600; margin-bottom: 6px; }
+input[type=text], input[type=number], select {
+  width: 100%; font: inherit; color: inherit; background: var(--page);
+  border: 1px solid var(--line); border-radius: 8px; padding: 9px 12px;
+}
+input[type=range] { width: 100%; margin: 0; accent-color: var(--accent); }
+.ends { display: flex; justify-content: space-between; margin-bottom: 16px; }
+button {
+  font: inherit; font-weight: 600; border: 1px solid var(--line); border-radius: 8px;
+  background: var(--card); color: var(--text); padding: 9px 16px; cursor: pointer; white-space: nowrap;
+}
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+button:disabled { opacity: .5; cursor: default; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+ul { list-style: none; margin: 10px 0 0; padding: 0; }
+li { border-top: 1px solid var(--line); padding: 4px 0; }
+li button { width: 100%; border: 0; font-weight: 400; text-align: left; padding: 8px 4px; white-space: normal; }
+#sky { display: block; width: 100%; height: auto; aspect-ratio: 3 / 2; border-radius: 8px; background: #000000; }

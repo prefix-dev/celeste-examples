@@ -9,6 +9,7 @@ Pixi projects to run on a device with the `celeste` CLI. Each directory is one e
 | [rerun](rerun) | A simulated rover, watched live in Rerun on your computer | Any device |
 | [ros-robot](ros-robot) | A simulated ROS 2 TurtleBot3, shown in RViz2 and driven from your computer | Any device |
 | [eink-chat](eink-chat) | Send a message to every device in a fleet, shown on a six-color e-ink display | Raspberry Pi Zero 2 W with a Pimoroni Inky Impression 4" |
+| [star-tracker](star-tracker) | The stars, planets and space station above your location, on a web page and an e-ink display | Any device, optionally a Raspberry Pi Zero 2 W with a Pimoroni Inky Impression 4" |
 | [isaac-apriltag](isaac-apriltag) | Isaac ROS AprilTag on the GPU locating a camera, watched in Rerun | NVIDIA Jetson AGX Thor |
 | [pytorch-cuda](pytorch-cuda) | The CPU against an NVIDIA GPU, rendering the same Mandelbrot zoom | Linux or Windows with an NVIDIA GPU |
 | [mojo-mandelbrot](mojo-mandelbrot) | Python against Mojo on the CPU and the GPU | Linux or macOS |
