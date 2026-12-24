@@ -5,6 +5,7 @@ Pixi projects to run on a device with the `celeste` CLI. Each directory is one e
 | Example | Shows | Runs on |
 | --- | --- | --- |
 | [python-colors](python-colors) | A colorful device report, the quickest first run | Any device |
+| [pypi-wheels](pypi-wheels) | A rover obstacle report using native and pure Python wheels from PyPI | Linux x86-64 or ARM64, Apple silicon, Windows x86-64 |
 | [port-forward](port-forward) | A web dashboard on the device, opened in your browser | Any device |
 | [rerun](rerun) | A simulated rover, watched live in Rerun on your computer | Any device |
 | [ros-robot](ros-robot) | A simulated ROS 2 TurtleBot3, shown in RViz2 and driven from your computer | Any device |
@@ -20,7 +21,7 @@ Install the `celeste` CLI:
 
 ```sh
 pixi auth login prefix.dev --oauth --oauth-scope channel:read
-pixi global install -c https://prefix.dev/prefix-os/experimental celeste
+pixi global install -c https://prefix.dev/prefix-dev/celeste celeste
 ```
 
 Then run an example:
