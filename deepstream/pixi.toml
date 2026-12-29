@@ -1,0 +1,35 @@
+[workspace]
+name = "deepstream"
+channels = ["https://prefix.dev/prefix-dev/nvidia", "conda-forge"]
+# The TensorRT kernels in deepstream-core are selected by the CUDA arch,
+# so Jetson Thor (SM 11.0) and Orin Nano (SM 8.7) each get their own platform.
+platforms = [
+    { name = "thor", subdir = "linux-aarch64", glibc = "2.39", cuda = { driver = "13.2", arch = "11.0" } },
+    { name = "nano", subdir = "linux-aarch64", glibc = "2.39", cuda = { driver = "13.2", arch = "8.7" } },
+]
+
+[dependencies]
+python = "3.13.*"
+deepstream-core = { version = "==9.2.0", build = "experimental_3" }
+gst-python = "1.26.*"
+cupy-core = "*"
+cuda-nvrtc = "13.2.*"
+cuda-cudart-dev = "13.2.*"
+pillow = "*"
+
+[tasks]
+start = "python -u app.py"
+
+[tool.celeste]
+environment = "default"
+entrypoint = ["python", "-u", "app.py"]
+
+[tool.celeste.files]
+respect-gitignore = false
+# Every pattern must match a file, so the optional video shares one with app.py.
+include = ["{app.py,video.mp4}", "effects.cu", "index.html", "models/people.*"]
+# Send the engines saved per GPU, never one nvinfer built for whichever GPU ran last.
+exclude = ["models/people.onnx_*.engine"]
+
+[tool.celeste.ports]
+camera = { port = 8080, protocol = "http" }
