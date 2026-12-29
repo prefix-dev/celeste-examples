@@ -10,8 +10,9 @@ The computer running Celeste needs read access to the private
 [DeepStream packages](https://prefix.dev/channels/@prefix-dev/nvidia/packages/deepstream-core).
 If needed, sign in with `pixi auth login prefix.dev --oauth --oauth-scope channel:read`.
 
-The lockfile currently targets Thor (CUDA arch 11.0). TensorRT ships separate
-kernels for each GPU architecture, so it does not run on an Orin Nano yet.
+TensorRT ships separate kernels for each GPU architecture, so the manifest
+declares two platforms: `thor` (CUDA arch 11.0) and `nano` (Orin Nano, CUDA
+arch 8.7). Each one locks the TensorRT resources built for its GPU.
 
 From this directory, run the following command, replacing `thor` with your device name.
 
@@ -67,8 +68,21 @@ celeste run --device thor
 
 You can open [the preview](http://127.0.0.1:8080/) right away. It shows a timer
 while the engine builds and starts playing by itself.
-TensorRT builds an FP16 engine on the device at startup. Allow a few minutes
-each run because Celeste discards the working directory on exit.
+TensorRT builds an FP16 engine on the device at startup, which takes about
+80 seconds on Thor and 10 minutes on an Orin Nano. Celeste discards the working
+directory on exit, so save the engine on your computer while the preview is
+playing:
+
+```sh
+python3 save_engine.py
+```
+
+An engine only runs on the GPU it was built on, so build it on each kind of
+device rather than on your computer. `save_engine.py` names the file after the
+device's CUDA arch: `models/people.sm110.engine` for Thor and
+`models/people.sm87.engine` for Orin. The next `celeste run` sends the saved
+engines with the app, and the device loads the one for its GPU or builds its
+own. Delete a file after changing the model or TensorRT.
 
 - **People** starts with a 65% overlay. Step into view and adjust **Overlay
   opacity** to compare the highlighted area with the camera image.

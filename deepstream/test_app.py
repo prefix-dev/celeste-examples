@@ -5,9 +5,18 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Thread
 from time import monotonic
+from urllib.error import HTTPError
 from urllib.request import urlopen
 
-from app import DEFAULTS, EFFECTS, SEGMENTATION, Preview, find_camera, validate
+from app import (
+    DEFAULTS,
+    EFFECTS,
+    SEGMENTATION,
+    Preview,
+    find_camera,
+    restore_engine,
+    validate,
+)
 
 
 class CameraTest(unittest.TestCase):
@@ -66,7 +75,55 @@ class SettingsTest(unittest.TestCase):
                 validate(DEFAULTS | bad)
 
 
+class EngineTest(unittest.TestCase):
+    def test_restores_the_engine_saved_for_this_gpu(self):
+        with TemporaryDirectory() as tmp:
+            models = Path(tmp)
+            (models / "people.sm87.engine").write_bytes(b"orin")
+            (models / "people.sm110.engine").write_bytes(b"thor")
+            self.assertTrue(restore_engine("87", models))
+            self.assertEqual(
+                (models / "people.onnx_b1_gpu0_fp16.engine").read_bytes(), b"orin"
+            )
+
+    def test_builds_when_no_engine_is_saved_for_this_gpu(self):
+        with TemporaryDirectory() as tmp:
+            models = Path(tmp)
+            (models / "people.sm110.engine").write_bytes(b"thor")
+            self.assertFalse(restore_engine("87", models))
+
+    def test_drops_an_engine_built_for_another_gpu(self):
+        with TemporaryDirectory() as tmp:
+            models = Path(tmp)
+            (models / "people.onnx_b1_gpu0_fp16.engine").write_bytes(b"thor")
+            restore_engine("87", models)
+            self.assertFalse((models / "people.onnx_b1_gpu0_fp16.engine").exists())
+
+
 class PreviewTest(unittest.TestCase):
+    def test_engine_names_the_gpu_it_was_built_for(self):
+        with TemporaryDirectory() as tmp, ThreadingHTTPServer(
+            ("127.0.0.1", 0), Preview
+        ) as server:
+            server.frame = b"jpeg"
+            server.engine = Path(tmp) / "people.onnx_b1_gpu0_fp16.engine"
+            server.engine.write_bytes(b"plan")
+            server.arch = "87"
+            Thread(target=server.handle_request, daemon=True).start()
+            url = f"http://127.0.0.1:{server.server_port}/engine"
+            with urlopen(url, timeout=3) as response:
+                self.assertEqual(response.headers["X-Engine-Arch"], "87")
+
+    def test_engine_is_unavailable_before_the_first_frame(self):
+        with ThreadingHTTPServer(("127.0.0.1", 0), Preview) as server:
+            server.frame = None
+            server.engine = Path("missing.engine")
+            Thread(target=server.handle_request, daemon=True).start()
+            with self.assertRaises(HTTPError) as error:
+                urlopen(f"http://127.0.0.1:{server.server_port}/engine", timeout=3)
+            self.assertEqual(error.exception.code, 404)
+            error.exception.close()
+
     def status(self, frame):
         with ThreadingHTTPServer(("127.0.0.1", 0), Preview) as server:
             server.frame = frame

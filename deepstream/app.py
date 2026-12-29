@@ -3,6 +3,7 @@
 import io
 import json
 import os
+import shutil
 import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -17,6 +18,9 @@ ICON = b"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
 EFFECTS = ["Original", "Neon", "Thermal", "Kaleidoscope", "Pixelate"]
 SEGMENTATION = ["People", "Mask"]
 VIDEO = Path("video.mp4")
+MODELS = Path("models")
+# nvinfer loads and builds the engine under this name, whatever the GPU.
+ENGINE = "people.onnx_b1_gpu0_fp16.engine"
 DEFAULTS = {"effect": "Original", "strength": 100, "zoom": 1, "mirror": False}
 
 
@@ -71,6 +75,23 @@ def make_renderer():
         return jpeg.getvalue()
 
     return render
+
+
+def gpu_arch():
+    import cupy as cp
+
+    # "87" on Orin, "110" on Thor: an engine only runs on the GPU it was built on.
+    return cp.cuda.Device(0).compute_capability
+
+
+def restore_engine(arch, models=MODELS):
+    built = models / ENGINE
+    saved = models / f"people.sm{arch}.engine"
+    built.unlink(missing_ok=True)  # It may have been built for another GPU.
+    if not saved.is_file():
+        return False
+    shutil.copyfile(saved, built)
+    return True
 
 
 def find_camera(root=Path("/sys/class/video4linux")):
@@ -148,9 +169,11 @@ class Preview(BaseHTTPRequestHandler):
         if self.path != "/status":  # The page polls this every second at startup.
             super().log_request(code, size)
 
-    def reply(self, content_type, data):
+    def reply(self, content_type, data, headers=()):
         self.send_response(200)
         self.send_header("Content-Type", content_type)
+        for name, value in headers:
+            self.send_header(name, value)
         self.send_header("Content-Length", str(len(data)))
         self.send_header("Cache-Control", "no-store")
         self.end_headers()
@@ -193,6 +216,15 @@ class Preview(BaseHTTPRequestHandler):
                 "seconds": int(monotonic() - self.server.started),
             }
             return self.reply("application/json", json.dumps(state).encode())
+        if self.path == "/engine":
+            # nvinfer has finished writing the file once frames arrive.
+            if self.server.frame is None or not self.server.engine.is_file():
+                return self.send_error(404, "No TensorRT engine is ready")
+            return self.reply(
+                "application/octet-stream",
+                self.server.engine.read_bytes(),
+                [("X-Engine-Arch", self.server.arch)],
+            )
         if self.path != "/stream":
             self.send_error(404)
             return
@@ -274,11 +306,21 @@ def main():
         server.settings = DEFAULTS
         server.started = monotonic()
         server.startup = "Starting the video" if use_video else "Starting the camera"
+        server.engine = MODELS / ENGINE
+        server.arch = gpu_arch()
         if segmentation:
-            server.startup = "Building the TensorRT engine"
-            print(
-                "Building the PP-HumanSeg TensorRT engine. This can take several minutes."
-            )
+            if restore_engine(server.arch):
+                server.startup = "Loading the saved engine"
+                print(
+                    f"Loading the saved PP-HumanSeg engine for sm{server.arch}."
+                )
+            else:
+                server.startup = "Building the TensorRT engine"
+                print(
+                    f"Building the PP-HumanSeg TensorRT engine for sm{server.arch}. "
+                    "This can take several minutes.\n"
+                    "Run save_engine.py once it streams to skip this next time."
+                )
             server.effects = EFFECTS + SEGMENTATION
             server.settings = DEFAULTS | {"effect": "People", "strength": 65}
         Thread(target=server.serve_forever, daemon=True).start()
