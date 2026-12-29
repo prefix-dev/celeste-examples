@@ -1,6 +1,6 @@
 """Print a colorful report about the device this runs on.
 
-Example application for `celeste run`: it needs nothing from the device
+The `start` task for `celeste run start`: it needs nothing from the device
 beyond the environment in pixi.lock and this file.
 """
 

@@ -14,24 +14,26 @@ all of ROS to another computer. `pixi.toml` declares it:
 zenoh = { port = 7447, protocol = "tcp" }
 ```
 
-The project has two environments. `default` is the robot, which `celeste run` installs on the
-device. `viz` is RViz2, teleop and the `ros2` command, which run on this computer as Zenoh clients
+The project has two environments. `default` holds the robot and its `start` task, which
+`celeste run start` installs and runs on the device. `viz` holds RViz2, teleop and the `ros2`
+command, and the `rviz`, `teleop` and `topics` tasks that run them on this computer as Zenoh clients
 of `127.0.0.1:7447`.
 
 ## Run it
 
-In a first terminal, from this directory, start the robot on a device:
+In a first terminal, from this directory, run the robot's `start` task on a device:
 
 ```sh
-celeste run --device <device>
+celeste run --device <device> start
 ```
 
 On a macOS or Windows device, add `--isolation best-effort`.
 
-In a second terminal, forward the router's port to this computer:
+The port is plain TCP, so `run` does not forward it. In a second terminal, forward the router's
+port from that task run to this computer:
 
 ```sh
-celeste app port-forward --app ros-robot zenoh --device <device>
+celeste workspace port-forward start zenoh --device <device>
 ```
 
 In a third terminal, open RViz2:
@@ -48,7 +50,9 @@ pixi run teleop
 ```
 
 `pixi run topics` lists what the robot publishes. The robot runs for as long as the first terminal's
-`run` does.
+`run` does. To keep it running without that terminal, run `start` detached with
+`celeste run --device <device> -d --wait-ready start`, and stop it with
+`celeste task stop start --device <device>`.
 
 The first run on a device fetches the ROS packages from RoboStack, which takes a while.
 

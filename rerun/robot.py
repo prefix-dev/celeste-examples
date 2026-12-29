@@ -1,6 +1,6 @@
 """A rover driving laps of a room, mapping it with a lidar, streamed to Rerun.
 
-The application serves the recording on Rerun's gRPC port 9876, inside the
+The `start` task serves the recording on Rerun's gRPC port 9876, inside the
 device only; `celeste run` forwards it to this computer, where Rerun's
 viewer reads it (`pixi run viewer`).
 """
