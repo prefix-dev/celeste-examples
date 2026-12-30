@@ -1,19 +1,26 @@
 # Fine-tune a segmentation model
 
 Teaches a small pretrained model to find the fruit on pomegranate trees, as a picking robot would
-need to, on the GPU of a Jetson. It scores the model on test photos before and after training, and
-sends the fine-tuned model and a few predictions back to your computer.
+need to, on the GPU of a Jetson or an AMD Ryzen AI Max. It scores the model on test photos before
+and after training, and sends the fine-tuned model and a few predictions back to your computer.
 
 ## Run it
 
-Use Celeste 0.21.0 or newer on both your computer and the device. From this directory:
+Use Celeste 0.21.0 or newer on both your computer and the device. From this directory, on a Jetson:
 
 ```sh
 celeste run --device <device> start
 ```
 
-The first run sends the device PyTorch and its CUDA libraries (3.2 GB), and the device downloads
-the photos and the pretrained weights (53 MB). Later runs reuse all of it.
+On a Linux computer with an AMD Ryzen AI Max (Strix Halo), such as a GMKtec EVO-X2, choose the
+`rocm` environment:
+
+```sh
+celeste run --device <device> -e rocm start
+```
+
+The first run sends the device PyTorch and its GPU libraries (3.2 GB for CUDA, 1.4 GB for ROCm),
+and the device downloads the photos and the pretrained weights (53 MB). Later runs reuse all of it.
 On a Jetson Thor, training takes about 35 seconds and the whole task about a minute.
 
 Anything after `start` goes to the script, such as fewer or more passes over the photos than the
@@ -70,6 +77,14 @@ device = ["data/pomegranates", "data/torchvision-weights"]
 
 `celeste storage list --device <device>` shows them, and `celeste storage delete data/pomegranates
 --device <device>` deletes one.
+
+## The AMD environment
+
+conda-forge has no ROCm build of PyTorch, so the `rocm` environment takes it from
+[rock-the-conda-strix](https://prefix.dev/channels/rock-the-conda-strix), an experimental channel
+built for the Radeon GPUs of Strix Point (`gfx1150`) and Strix Halo (`gfx1151`). It has packages for
+Linux only. The device needs the `amdgpu` kernel driver, and its applications need access to
+`/dev/kfd` and `/dev/dri`.
 
 ## Use your own photos
 

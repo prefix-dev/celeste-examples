@@ -129,8 +129,9 @@ def main() -> None:
 
     random.seed(0)
     torch.manual_seed(0)
+    # PyTorch calls an AMD GPU "cuda" too.
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    name = torch.cuda.get_device_name() if device.type == "cuda" else "the CPU, no CUDA GPU found"
+    name = torch.cuda.get_device_name() if device.type == "cuda" else "the CPU, no usable GPU found"
     print(f"Running on {name}")
 
     train_photos = dataset.load("train", device)
@@ -151,7 +152,7 @@ def main() -> None:
     print(f"Fruit IoU after:  {iou_after:.1%}, trained in {seconds:.0f}s")
 
     save_previews(test_photos, before, after)
-    # From the CPU, so that the file also loads on a computer without a CUDA GPU.
+    # From the CPU, so that the file also loads on a computer without a GPU.
     torch.save(model.cpu().state_dict(), RESULTS / "model.pt")
     metrics = {
         "device": name,
