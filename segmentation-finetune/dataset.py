@@ -7,9 +7,10 @@ import zipfile
 from pathlib import Path, PurePosixPath
 
 import torch
+from PIL import Image
 from torch.hub import download_url_to_file
 from torchvision import tv_tensors
-from torchvision.io import ImageReadMode, decode_image
+from torchvision.transforms.v2.functional import pil_to_tensor
 
 URL = "https://zenodo.org/records/10715491/files/Dataset_pomegranate_400.zip"
 SHA256 = "895747f15cd807920ac3cb21b12b51598fd7033e42def96543e7507dcec3d508"
@@ -35,13 +36,14 @@ def load(split: str, device: torch.device) -> list[Sample]:
             path = PurePosixPath(name)
             if path.parent.parent.name != split or path.suffix not in (".jpg", ".png"):
                 continue
-            data = torch.frombuffer(bytearray(files.read(name)), dtype=torch.uint8)
+            # Pillow, because AMD's torchvision for Windows cannot read image files.
+            picture = Image.open(files.open(name))
             if path.parent.name == "images":
-                photos[path.stem] = decode_image(data, ImageReadMode.RGB)
+                photos[path.stem] = pil_to_tensor(picture.convert("RGB"))
             else:
                 # One file per fruit, named after its photo and a number.
                 photo = path.stem.rpartition("_")[0]
-                fruit = decode_image(data, ImageReadMode.GRAY)[0] > 0
+                fruit = pil_to_tensor(picture.convert("L"))[0] > 0
                 masks[photo] = masks.get(photo, False) | fruit
     return [
         (tv_tensors.Image(photo.to(device)), tv_tensors.Mask(masks[name].long().to(device)))

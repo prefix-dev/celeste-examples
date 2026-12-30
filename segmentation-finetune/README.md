@@ -19,6 +19,12 @@ On a Linux computer with an AMD Ryzen AI Max (Strix Halo), such as a GMKtec EVO-
 celeste run --device <device> -e rocm start
 ```
 
+On the same computer running Windows, [prepare it once](#prepare-a-windows-computer), then:
+
+```sh
+celeste run --device <device> --isolation best-effort -e rocm start
+```
+
 The first run sends the device PyTorch and its GPU libraries (3.2 GB for CUDA, 1.4 GB for ROCm),
 and the device downloads the photos and the pretrained weights (53 MB). Later runs reuse all of it.
 On a Jetson Thor, training takes about 35 seconds and the whole task about a minute.
@@ -80,11 +86,40 @@ device = ["data/pomegranates", "data/torchvision-weights"]
 
 ## The AMD environment
 
-conda-forge has no ROCm build of PyTorch, so the `rocm` environment takes it from
+conda-forge has no ROCm build of PyTorch, so the `rocm` environment takes it from elsewhere. Both
+builds need an AMD Ryzen AI Max (Strix Halo, `gfx1151`).
+
+**On Linux** it comes from
 [rock-the-conda-strix](https://prefix.dev/channels/rock-the-conda-strix), an experimental channel
-built for the Radeon GPUs of Strix Point (`gfx1150`) and Strix Halo (`gfx1151`). It has packages for
-Linux only. The device needs the `amdgpu` kernel driver, and its applications need access to
-`/dev/kfd` and `/dev/dri`.
+that also supports Strix Point (`gfx1150`). The device needs the `amdgpu` kernel driver, and its
+applications need access to `/dev/kfd` and `/dev/dri`.
+
+**On Windows** it is AMD's own build, which AMD publishes only as Python wheels. `recipes/`
+repackages them unchanged as conda packages in the `ruben-arts` channel on prefix.dev. That channel
+is private, so you need access to it and a login on your computer:
+
+```sh
+pixi auth login prefix.dev --oauth --oauth-scope channel:read --oauth-scope offline_access
+```
+
+To use a channel of your own, change its name in `recipes/pixi.toml` and `pixi.toml`, then run
+`pixi run -m recipes build`, `pixi run -m recipes upload` and `pixi lock`. The build downloads
+1.5 GB and runs on Linux, macOS or Windows.
+
+### Prepare a Windows computer
+
+1. Install the AMD driver that ROCm 10.2 supports,
+   [Adrenalin 26.11.2](https://amd.com/en/resources/support-articles/release-notes/RN-RAD-WIN-26-11-2.html).
+2. Turn on long paths, because some of AMD's files pass Windows' limit of 260 characters. Run this
+   in a terminal opened as administrator:
+
+   ```bat
+   reg add "HKLM\SYSTEM\CurrentControlSet\Control\FileSystem" /v LongPathsEnabled /t REG_DWORD /d 1 /f
+   ```
+
+3. Restart the computer.
+
+Celeste cannot isolate a task on Windows, so runs need `--isolation best-effort`.
 
 ## Use your own photos
 
