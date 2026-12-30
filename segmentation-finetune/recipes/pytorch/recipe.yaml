@@ -1,0 +1,62 @@
+context:
+  version: "2.15.0"
+  rocm: "10.2.0"
+  gpu: gfx1151
+  index: https://stable.repo.amd.com/rocm/pytorch/whl-next
+  wheel: ${{ version }}%2Brocm${{ rocm }}-cp313-cp313-win_amd64.whl
+
+package:
+  name: pytorch
+  version: ${{ version }}
+
+# AMD ships PyTorch's GPU code as one wheel per chip, and that of its attention kernels as one per
+# family of chips. The build string names the chip.
+source:
+  - url: ${{ index }}/torch/torch-${{ wheel }}
+    sha256: f70c883e20b3743562f1cd936c4196ada2aa2dca2f5afc650433b1c09496257e
+    file_name: torch.whl
+  - url: ${{ index }}/amd-torch-device-${{ gpu }}/amd_torch_device_${{ gpu }}-${{ wheel }}
+    sha256: a2a8adb439a50de526b8ed98a688222956bee8ad2e9bd4dc3e076afa52138521
+    file_name: device.whl
+  - url: ${{ index }}/amd-torch-device-gfx115x/amd_torch_device_gfx115x-${{ wheel }}
+    sha256: 0ff6abb9dc3161bfeb74335990c9a1e93a7d1c85b267c3fda914021f115033c8
+    file_name: device-family.whl
+
+build:
+  number: 0
+  string: rocm102_${{ gpu }}_py313_0
+  skip: not win
+  script:
+    interpreter: python
+    file: ../unpack_wheels.py
+  dynamic_linking:
+    binary_relocation: false
+  prefix_detection:
+    ignore: true
+
+requirements:
+  build:
+    - python 3.13.*
+  run:
+    - python 3.13.*
+    - python_abi 3.13.* *_cp313
+    - filelock
+    - fsspec >=0.8.5
+    - jinja2
+    # MKL would load a second OpenMP runtime next to the one in AMD's wheel, which can end the process.
+    - libblas * *openblas
+    - networkx >=2.5.1
+    - numpy
+    - rocm ==${{ rocm }}
+    - rocm-bootstrap >=0.3.0
+    - rocm-sdk-libraries ==${{ rocm }} ${{ gpu }}_*
+    - setuptools >=77.0.3
+    - sympy >=1.13.3
+    - typing_extensions >=4.13.0
+    - ucrt
+    - vc14_runtime >=14.44
+
+about:
+  homepage: https://pytorch.org
+  license: BSD-3-Clause
+  summary: PyTorch for AMD GPUs on Windows, repackaged from AMD's wheels

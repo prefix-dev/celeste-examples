@@ -1,0 +1,30 @@
+context:
+  version: "0.3.0"
+
+package:
+  name: rocm-bootstrap
+  version: ${{ version }}
+
+source:
+  url: https://stable.repo.amd.com/rocm/core/whl-next/rocm-bootstrap/rocm_bootstrap-${{ version }}-py3-none-any.whl
+  sha256: 62d0160ecdd86f7132dbab9aec257cb2c96327df2592b0633aa6bb56399cc095
+
+build:
+  number: 0
+  noarch: python
+  python:
+    entry_points:
+      - rocm-bootstrap-detect = rocm_bootstrap.detect:main
+  script: python -m pip install rocm_bootstrap-${{ version }}-py3-none-any.whl -vv --no-deps --no-index
+
+requirements:
+  host:
+    - python 3.13.*
+    - pip
+  run:
+    - python >=3.10
+
+about:
+  homepage: https://github.com/ROCm/TheRock
+  license: MIT
+  summary: AMD GPU detection for the ROCm Python packages

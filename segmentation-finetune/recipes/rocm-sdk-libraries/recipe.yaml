@@ -1,0 +1,39 @@
+context:
+  version: "10.2.0"
+  gpu: gfx1151
+
+package:
+  name: rocm-sdk-libraries
+  version: ${{ version }}
+
+# AMD ships the libraries' GPU code as one wheel per chip. The build string names the chip.
+source:
+  - url: https://stable.repo.amd.com/rocm/core/whl-next/rocm-sdk-libraries/rocm_sdk_libraries-${{ version }}-py3-none-win_amd64.whl
+    sha256: 68371e193500750f3b6b5f441097457c15204dc6edccd6dc808e8aa40c9d0ca6
+  - url: https://stable.repo.amd.com/rocm/core/whl-next/rocm-sdk-device-${{ gpu }}/rocm_sdk_device_${{ gpu }}-${{ version }}-py3-none-win_amd64.whl
+    sha256: 5fd52d1e0a18cd5a8a0598e11157ae448b8ff7b4c350603d894453d291ebf286
+
+build:
+  number: 0
+  string: ${{ gpu }}_0
+  skip: not win
+  script:
+    interpreter: python
+    file: ../unpack_wheels.py
+  dynamic_linking:
+    binary_relocation: false
+  prefix_detection:
+    ignore: true
+
+requirements:
+  build:
+    - python 3.13.*
+  run:
+    - rocm-sdk-core ==${{ version }}
+    - ucrt
+    - vc14_runtime >=14.44
+
+about:
+  homepage: https://github.com/ROCm/TheRock
+  license: MIT
+  summary: The ROCm math and neural network libraries for Windows, repackaged from AMD's wheels

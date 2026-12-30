@@ -1,0 +1,36 @@
+context:
+  version: "10.2.0"
+
+package:
+  name: rocm
+  version: ${{ version }}
+
+source:
+  url: https://stable.repo.amd.com/rocm/core/whl-next/rocm/rocm-${{ version }}.tar.gz
+  sha256: 1ed367cf6fcaeb183ac2cb930605320c6486888881b7d523c998f521f328f027
+
+build:
+  number: 0
+  noarch: python
+  python:
+    entry_points:
+      - rocm-sdk = rocm_sdk.__main__:main
+  script:
+    env:
+      # Otherwise setup.py looks for a GPU in the computer that builds the package.
+      ROCM_SDK_TARGET_FAMILY: gfx1151
+    content: python -m pip install . -vv --no-deps --no-build-isolation
+
+requirements:
+  host:
+    - python 3.13.*
+    - pip
+    - setuptools >=70.2.0
+  run:
+    - python >=3.10
+    - rocm-sdk-core ==${{ version }}
+
+about:
+  homepage: https://github.com/ROCm/TheRock
+  license: MIT
+  summary: Finds and loads the ROCm libraries for Python packages such as PyTorch

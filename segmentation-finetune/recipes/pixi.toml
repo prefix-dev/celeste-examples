@@ -1,0 +1,20 @@
+# Repackages AMD's Windows wheels of PyTorch and ROCm as conda packages, into ../channel, for the
+# GPU of an AMD Ryzen AI Max (Strix Halo, gfx1151). The wheels are unpacked, not compiled, so this
+# runs on any of these platforms. It is a workspace of its own because the example's cannot be
+# locked before these packages exist.
+[workspace]
+name = "segmentation-finetune-recipes"
+channels = ["conda-forge"]
+platforms = ["linux-64", "linux-aarch64", "osx-arm64", "win-64"]
+
+[dependencies]
+rattler-build = "*"
+
+[tasks]
+# Pure Python, so built with this computer's Python. `rocm` depends on a Windows package, so its
+# tests cannot run elsewhere.
+build-noarch = "rattler-build build --recipe rocm-bootstrap --recipe rocm --test skip -c conda-forge --output-dir ../channel"
+# Unpacks 1.5 GB of downloads. They hold Windows programs, so nothing in them runs here.
+build-windows = "rattler-build build --recipe rocm-sdk-core --recipe rocm-sdk-libraries --recipe pytorch --recipe torchvision --target-platform win-64 --test skip -c conda-forge --output-dir ../channel"
+build = { depends-on = ["build-noarch", "build-windows"] }
+upload = "rattler-build upload prefix --channel ruben-arts --skip-existing ../channel/noarch/*.conda ../channel/win-64/*.conda"

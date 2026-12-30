@@ -1,0 +1,33 @@
+context:
+  version: "10.2.0"
+
+package:
+  name: rocm-sdk-core
+  version: ${{ version }}
+
+source:
+  url: https://stable.repo.amd.com/rocm/core/whl-next/rocm-sdk-core/rocm_sdk_core-${{ version }}-py3-none-win_amd64.whl
+  sha256: 29bee175603f9fee6824027adf227a994be77e34d398f1700a817cbd17aa722f
+
+build:
+  number: 0
+  skip: not win
+  script:
+    interpreter: python
+    file: ../unpack_wheels.py
+  dynamic_linking:
+    binary_relocation: false
+  prefix_detection:
+    ignore: true
+
+requirements:
+  build:
+    - python 3.13.*
+  run:
+    - ucrt
+    - vc14_runtime >=14.44
+
+about:
+  homepage: https://github.com/ROCm/TheRock
+  license: MIT AND NCSA AND Apache-2.0 WITH LLVM-exception
+  summary: The ROCm runtime and compiler for Windows, repackaged from AMD's wheel
