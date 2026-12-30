@@ -12,6 +12,7 @@ Pixi projects to run on a device with the `celeste` CLI. Each directory is one e
 | [star-tracker](star-tracker) | The stars, planets and space station above your location, on a web page and an e-ink display | Any device, optionally a Raspberry Pi Zero 2 W with a Pimoroni Inky Impression 4" |
 | [isaac-apriltag](isaac-apriltag) | Isaac ROS AprilTag on the GPU locating a camera, watched in Rerun | NVIDIA Jetson AGX Thor |
 | [pytorch-cuda](pytorch-cuda) | The CPU against an NVIDIA GPU, rendering the same Mandelbrot zoom | Linux or Windows with an NVIDIA GPU |
+| [segmentation-finetune](segmentation-finetune) | Fine-tuning a segmentation model on the GPU, with the results sent back to your computer | NVIDIA Jetson with CUDA 13 |
 | [mojo-mandelbrot](mojo-mandelbrot) | Python against Mojo on the CPU and the GPU | Linux or macOS |
 
 ## Run one

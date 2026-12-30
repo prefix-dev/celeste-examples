@@ -1,0 +1,27 @@
+[workspace]
+name = "segmentation-finetune"
+channels = ["conda-forge"]
+# PyTorch with CUDA for a Jetson. Arch 8.7 is Orin's GPU, and the build locked for it also runs on
+# Thor's 11.0. The other platforms lock the CPU build, to try the project without a device.
+platforms = [
+    { subdir = "linux-aarch64", cuda = { driver = "13", arch = "8.7" } },
+    "linux-64",
+    "osx-arm64",
+    "win-64",
+]
+
+[dependencies]
+python = "3.13.*"
+pytorch = ">=2.15.0,<3"
+torchvision = ">=0.29.2,<0.30"
+pillow = "*"
+
+[tasks]
+# Fine-tunes the model: on a device with `celeste run start`, on this computer with
+# `pixi run start`. `-u` streams the progress as it happens.
+start = { cmd = "python -u finetune.py", outputs = ["results/**"] }
+
+# The device keeps the downloaded photos and weights between runs, and shares them with every
+# workspace that lists the same paths.
+[tool.celeste.storage]
+device = ["data/pomegranates", "data/torchvision-weights"]
