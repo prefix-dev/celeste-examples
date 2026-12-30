@@ -14,6 +14,7 @@ celeste run --device <device> start
 
 The first run sends the device PyTorch and its CUDA libraries (3.2 GB), and the device downloads
 the photos and the pretrained weights (53 MB). Later runs reuse all of it.
+On a Jetson Thor, training takes about 35 seconds and the whole task about a minute.
 
 Anything after `start` goes to the script, such as fewer or more passes over the photos than the
 default 10:
@@ -36,8 +37,8 @@ computer when the run ends:
 | `predictions/*.png` | Six test photos: the labels in green, the model before in red and after in blue |
 
 The score is the fruit IoU: the pixels that both the model and the labels call fruit, divided by
-the pixels that either does. In a run with the defaults it rose from 10.8% to 75.7% on
-the CPU. A GPU run can end on a slightly different score.
+the pixels that either does. With the defaults it rose from 10.8% to 75.7% on a
+Jetson Thor. The exact score can differ between runs.
 
 For a run started with `--detach`, fetch the files when it is done:
 
